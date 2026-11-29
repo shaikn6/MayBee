@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, FormEvent, ReactNode } from 'react'
+import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { analyze } from '../api'
 import type { AnalyzeResponse, User, UtteranceTelemetry } from '../types'
 import { Inspector } from './Inspector'
@@ -44,6 +44,13 @@ export function Chat({ sessionId, users, usersStatus, sender, onSender, onAnalyz
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
   }, [turns])
+
+  function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // isComposing: Enter confirms an IME candidate and must not send.
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    event.currentTarget.form?.requestSubmit()
+  }
 
   async function send(event: FormEvent) {
     event.preventDefault()
@@ -99,7 +106,8 @@ export function Chat({ sessionId, users, usersStatus, sender, onSender, onAnalyz
         {error && <p role="alert" className="warning">{error}</p>}
         <div className="compose-row">
           <textarea ref={input} aria-label="Message" placeholder="Write a message…" rows={2}
-            value={draft} onChange={event => setDraft(event.target.value)} />
+            value={draft} onChange={event => setDraft(event.target.value)}
+            onKeyDown={submitOnEnter} />
           <button type="submit" disabled={sending || !sender || !draft.trim()}>
             {sending ? 'Analyzing…' : 'Send'} <span aria-hidden="true">↑</span>
           </button>
