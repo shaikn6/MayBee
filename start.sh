@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# One command: installs deps if missing, then runs backend (:8000) and frontend (:5173).
+set -euo pipefail
+cd "$(dirname "$0")"
+
+if [ ! -x backend/.venv/bin/python ]; then
+  PY=$(command -v python3.13 || command -v python3.12 || command -v python3)
+  "$PY" -m venv backend/.venv
+  backend/.venv/bin/pip install -q -r backend/requirements.txt
+fi
+[ -d frontend/node_modules ] || (cd frontend && npm install --silent)
+
+backend/.venv/bin/python -m uvicorn app.main:app --app-dir backend --port 8000 &
+BACK=$!
+trap 'kill $BACK 2>/dev/null' EXIT INT TERM
+echo "maybee: http://localhost:5173  (API http://localhost:8000/api/health)"
+cd frontend && npm run dev -- --host 127.0.0.1

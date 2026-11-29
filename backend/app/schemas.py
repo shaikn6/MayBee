@@ -1,0 +1,64 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class OKLCHColor(BaseModel):
+    l: float = Field(ge=0.35, le=0.85)
+    c: float = Field(ge=0.02, le=0.32)
+    h: float = Field(ge=0, le=360)
+    css: str
+    hex: str
+
+
+class TokenAttribution(BaseModel):
+    token: str
+    start: int
+    end: int
+    intent: str
+    weight: float = Field(ge=0, le=1)
+    color: OKLCHColor
+
+
+class UtteranceTelemetry(BaseModel):
+    turn_id: str
+    session_id: str
+    sender_id: str
+    text: str
+    timestamp: datetime
+    intent_label: str
+    intent_scores: dict[str, float]
+    color: OKLCHColor
+    chroma_urgency: float
+    authenticity: float = Field(ge=0, le=1)
+    tokens: list[TokenAttribution]
+    embedding_id: str
+
+
+class GraphEdgeMetrics(BaseModel):
+    latency_s: float
+    semantic_shift: float = Field(ge=0, le=1)
+    lsm: float = Field(ge=0, le=1)
+    weight: float
+
+
+class Subtext(BaseModel):
+    breakdown: str
+    suggested_replies: tuple[str, str, str]
+    mirroring_warning: str | None
+
+
+class Alert(BaseModel):
+    type: Literal["asymmetric_mirroring"] = "asymmetric_mirroring"
+    user_id: str
+    target_id: str
+    severity: float = Field(ge=0, le=1)
+    detail: str
+
+
+class ChatMessage(BaseModel):
+    session_id: str = Field(min_length=1)
+    sender_id: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+    timestamp: datetime | None = None

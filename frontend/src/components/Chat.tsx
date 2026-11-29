@@ -1,0 +1,110 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, FormEvent, ReactNode } from 'react'
+import { analyze } from '../api'
+import type { AnalyzeResponse, User, UtteranceTelemetry } from '../types'
+import { Inspector } from './Inspector'
+
+function attributedText({ text, tokens }: UtteranceTelemetry) {
+  const characters = Array.from(text)
+  const parts: ReactNode[] = []
+  let cursor = 0
+  for (const token of [...tokens].sort((a, b) => a.start - b.start)) {
+    if (token.start < cursor || token.end <= token.start || token.end > characters.length) continue
+    parts.push(characters.slice(cursor, token.start).join(''))
+    parts.push(
+      <mark key={token.start} title={token.intent} style={{ '--token': token.color.css } as CSSProperties}>
+        {characters.slice(token.start, token.end).join('')}
+      </mark>,
+    )
+    cursor = token.end
+  }
+  parts.push(characters.slice(cursor).join(''))
+  return parts
+}
+
+interface Props {
+  sessionId: string
+  users: User[]
+  usersStatus: string
+  sender: string
+  onSender: (id: string) => void
+  onAnalyze: (result: AnalyzeResponse) => void
+}
+
+export function Chat({ sessionId, users, usersStatus, sender, onSender, onAnalyze }: Props) {
+  const [turns, setTurns] = useState<Pick<AnalyzeResponse, 'telemetry' | 'subtext'>[]>([])
+  const [selected, setSelected] = useState<string>()
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const input = useRef<HTMLTextAreaElement>(null)
+  const log = useRef<HTMLDivElement>(null)
+  const usersById = useMemo(() => new Map(users.map(user => [user.user_id, user])), [users])
+
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight
+  }, [turns])
+
+  async function send(event: FormEvent) {
+    event.preventDefault()
+    if (!sender || !draft.trim() || sending) return
+    const text = draft
+    setSending(true)
+    setError('')
+    try {
+      const result = await analyze({ session_id: sessionId, sender_id: sender, text })
+      const { telemetry, subtext } = result
+      setTurns(previous => [...previous, { telemetry, subtext }])
+      setSelected(result.telemetry.turn_id)
+      setDraft(current => current === text ? '' : current)
+      onAnalyze(result)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Message analysis failed.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <section className="pane chat" aria-labelledby="chat-heading">
+      <header className="pane-header">
+        <h2 id="chat-heading">Chromatic chat</h2>
+        <label className="sender">
+          Sender
+          <select value={sender} onChange={event => onSender(event.target.value)} disabled={!users.length}>
+            {users.length ? users.map(user => <option key={user.user_id} value={user.user_id}>{user.name}</option>) :
+              <option value="">{usersStatus}</option>}
+          </select>
+        </label>
+      </header>
+      <div className="messages" role="log" aria-label="Conversation" ref={log}>
+        {!turns.length && <p className="empty">Send a message to start the conversation.</p>}
+        {turns.map(({ telemetry }) => (
+          <button className="bubble" key={telemetry.turn_id} type="button"
+            aria-pressed={selected === telemetry.turn_id} onClick={() => setSelected(telemetry.turn_id)}
+            style={{ '--tone': telemetry.color.css } as CSSProperties}>
+            <span className="bubble-meta">
+              <strong>{usersById.get(telemetry.sender_id)?.name ?? telemetry.sender_id}</strong>
+              <span>{telemetry.intent_label}</span>
+            </span>
+            <span className="message-text">{attributedText(telemetry)}</span>
+          </button>
+        ))}
+      </div>
+      <Inspector turn={turns.find(turn => turn.telemetry.turn_id === selected)} onReply={reply => {
+        setDraft(reply)
+        input.current?.focus()
+      }} />
+      <form className="composer" onSubmit={send}>
+        {error && <p role="alert" className="warning">{error}</p>}
+        <div className="compose-row">
+          <textarea ref={input} aria-label="Message" placeholder="Write a message…" rows={2}
+            value={draft} onChange={event => setDraft(event.target.value)} />
+          <button type="submit" disabled={sending || !sender || !draft.trim()}>
+            {sending ? 'Analyzing…' : 'Send'} <span aria-hidden="true">↑</span>
+          </button>
+        </div>
+      </form>
+    </section>
+  )
+}
