@@ -17,6 +17,8 @@ Errors use `{"error":"<code>"}`. Missing or invalid credentials return 401 (`una
 
 Read and analyze budgets use separate 60-second sliding windows per key. Requests without a valid key and dev requests share budgets per peer IP. WebSocket connects use the read budget and messages share the HTTP analyze budget.
 
+## Environment variables
+
 | Environment variable | Default and purpose |
 | --- | --- |
 | `MAYBEE_ENV` | `prod`. Set `dev` for local demo access. |
@@ -29,6 +31,10 @@ Read and analyze budgets use separate 60-second sliding windows per key. Request
 | `MAYBEE_RETENTION_DAYS` | `90`. Use `0` for indefinite retention. |
 | `MAYBEE_LOG_LEVEL` | `INFO`, level for structured request records. |
 | `MAYBEE_STATIC_DIR` | Repository `frontend/dist`, served when the directory exists. |
+| `MAYBEE_ENCODER` | `auto`. Try classifier with mock fallback, require it using `classifier`, or select the lexicon mock using `mock`. |
+| `MAYBEE_SUBTEXT` | Unset, selects templates. Set to `mlx` for the optional native macOS writer. |
+| `MAYBEE_MLX_MODEL` | Unset. Local MLX model directory. |
+| `FASTEMBED_CACHE_PATH` | Repo `.models/fastembed`. Image uses `/opt/fastembed`. Embedding cache used by inference and prefetch. Serving requests local files only. |
 
 ## Shared shapes (JSON)
 - `OKLCHColor`: `{l: 0.35-0.85, c: 0.02-0.32, h: 0-360, css: "oklch(0.62 0.18 145)", hex: "#rrggbb"}`. `hex` is the sRGB conversion (Cytoscape cannot read oklch).

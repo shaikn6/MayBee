@@ -2,9 +2,14 @@
 
 Local-first prototype of a conversational co-pilot (**maybe**) and a graph- and embedding-based matchmaker (**maybee**).
 
-- **Chromatic encoder:** every message gets an OKLCH color. Hue is the pragmatic intent (curiosity 210, empathy 145, vulnerability 320, deflection 45, dominance 15, mirroring 280), chroma is urgency, lightness is authenticity against the sender's own baseline. Trigger words carry their own colors.
-- **Graphify:** NetworkX conversation graph (edges weighted by Language Style Matching) and a user interaction graph, served as Cytoscape.js JSON.
-- **Agents:** two LangGraph workflows (`maybe` co-pilot, `maybee` matcher) behind FastAPI. Qdrant runs in memory.
+| Area | Status and evidence |
+| --- | --- |
+| Intent classification | On 400 held-out public Reddit comments, the classifier scores **0.4656** macro-F1 and **0.5175** accuracy against the primary labels. The held-out labels were LLM-produced, with Claude as primary and GPT as second annotator (Cohen’s kappa **0.59**). The always-`other` baseline scores **0.1227** macro-F1 and **0.5825** accuracy. The word-list mock scores **0.0408** macro-F1 and **0.0625** accuracy. [Classifier report](backend/ml/reports/classifier.json), [majority baseline](backend/ml/reports/majority.json), [mock baseline](backend/ml/reports/mock.json) |
+| Detectors | Held-out synthetic mirroring recall **92.71%**, precision **84.76%**, and **8.3%** false positives on organic convergence (8 of 96). Velocity recall **100%** and precision **96.97%**. [Detector report](backend/ml/reports/detectors.md) |
+| CI gates | `ci-ok` requires backend lint, types, tests with at least 92% coverage, dependency audit, model and detector quality floors, frontend lint/test/build/audit, and a Docker build with an offline container smoke test. [CI workflow](.github/workflows/ci.yml) |
+| Unmeasured or unverified | [Known limits in the model card](docs/MODEL_CARD.md#known-limits-read-before-trusting-a-colour) |
+
+[Architecture](docs/ARCHITECTURE.md) · [Operator runbook](docs/RUNBOOK.md) · [Model card](docs/MODEL_CARD.md) · [Threat model](docs/THREAT_MODEL.md) · [API contract](CONTRACT.md) · [Decisions](docs/DECISIONS.md)
 
 ## Run
 
@@ -12,7 +17,7 @@ Local-first prototype of a conversational co-pilot (**maybe**) and a graph- and 
 ./start.sh
 ```
 
-Starts the backend in dev mode with authentication disabled and opens the UI at http://127.0.0.1:5173 (API on :8000). The first run creates the Python venv and installs npm packages. The encoder uses the classifier when its local head and embedding model are available and logs a warning when it falls back to mock. Set `MAYBEE_ENCODER=mock` to select mock explicitly. With the optional MLX requirements, set `MAYBEE_SUBTEXT=mlx` and point `MAYBEE_MLX_MODEL` to a local model directory to generate subtext and suggested replies.
+Starts the backend in dev mode with authentication disabled and serves the UI at http://127.0.0.1:5173 (API on :8000). The first run creates the Python venv and installs npm packages. The encoder uses the classifier when its local head and both embedding models are available and logs a warning when it falls back to mock. Set `MAYBEE_ENCODER=mock` to select mock explicitly. With the optional MLX requirements, set `MAYBEE_SUBTEXT=mlx` and point `MAYBEE_MLX_MODEL` to a local model directory to generate subtext and suggested replies.
 
 ## Docker quick start
 
@@ -20,7 +25,7 @@ Copy `.env.example` to `.env`. Generate a key with the command below and replace
 
 ```bash
 cp .env.example .env
-python -c "import secrets;print(secrets.token_urlsafe(32))"
+python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
 # Edit .env, then start the service.
 docker compose up --build -d
 ```
@@ -62,28 +67,7 @@ scrape_configs:
 
 In dev, `/metrics` is open. Keep the server's WebSocket size limit aligned with the app limit.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `MAYBEE_ENV` | `prod` | Key auth in prod. Local demo access in dev. |
-| `MAYBEE_API_KEYS` | Empty, fatal in prod | Comma-separated `key:user_id[:admin]` entries. |
-| `MAYBEE_CORS_ORIGINS` | Empty in prod, both loopback Vite origins in dev | Comma-separated browser origins. |
-| `MAYBEE_RATE_ANALYZE_PER_MIN` | `30` | Analyze requests per 60 seconds per key or peer IP. |
-| `MAYBEE_RATE_READ_PER_MIN` | `300` | Read requests per 60 seconds per key or peer IP. |
-| `MAYBEE_MAX_BODY_BYTES` | `16384` | HTTP request body and WebSocket message ceiling. |
-| `MAYBEE_DATA_DIR` | `./data` | SQLite directory relative to the process. |
-| `MAYBEE_RETENTION_DAYS` | `90` | Turn retention. Use `0` to keep turns indefinitely. |
-| `MAYBEE_LOG_LEVEL` | `INFO` | Log level for JSON request records. |
-| `MAYBEE_STATIC_DIR` | `frontend/dist` | Override the built UI directory. |
-
-`/healthz` is the liveness probe. `/readyz` requires the classifier, a reachable SQLite store, and completed initialization. Mock encoder deployments report 503 for readiness. See the [API contract](CONTRACT.md) and [threat model](docs/THREAT_MODEL.md).
-
-## Local data
-
-The backend stores users and turns in `./data/maybee.db`, relative to its working directory. Set `MAYBEE_DATA_DIR` to choose a different directory. In containers, set it to `/data` and mount a persistent volume there. The backend rebuilds its graphs, alerts, and Qdrant profiles from SQLite at startup.
-
-`MAYBEE_RETENTION_DAYS` defaults to 90 days. The backend removes older turns at startup and every six hours. Set it to `0` to keep turns indefinitely. Seed histories follow the same retention policy.
-
-`DELETE /api/users/{user_id}/data` erases the user's sent turns and returns the number of turns and user rows deleted. Seed personas keep their user row. Regular keys can delete their own data. Admin keys can delete data for any user.
+See the [environment-variable table](CONTRACT.md#environment-variables) and [runbook](docs/RUNBOOK.md) for health checks, backup, retention, and data erasure. The backend stores SQLite in `./data/maybee.db` by default and rebuilds its graphs, alerts, and Qdrant profiles at startup. Follow the [deployment rule](docs/ARCHITECTURE.md#deployment-and-configuration).
 
 ## CI gates and local checks
 
@@ -102,7 +86,7 @@ cd backend
 .venv/bin/python -m pytest tests -q --cov=app --cov-report=term-missing --cov-fail-under=92
 ```
 
-The backend suite measured 95% line coverage. CI requires 92%. Run `.venv/bin/ruff format --check` for a formatting audit. The existing formatting differences are outside the CI gate.
+CI requires 92% line coverage.
 
 ### Model evaluations
 
@@ -138,7 +122,6 @@ CI generates a temporary API key, validates the Compose configuration with `dock
 - Base images use tags and requirements use version pins. Digest and hash pins are still pending.
 - Image publishing and image vulnerability scanning are still pending.
 - API keys are passed as plain environment variables.
-- CI builds the Docker image. The image has yet to be built on a developer machine.
 
 ## Seed personas
 
