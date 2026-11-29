@@ -34,3 +34,13 @@ def test_detector_sim_regression(detector):
     for family, rate in metrics["fpr_by_family"].items():
         margin = 0 if family in INELIGIBLE else MARGIN
         assert rate <= measured_fpr[family] + margin, family
+
+
+def test_detector_eval_imports_without_ml_extra():
+    # CI's backend job installs only requirements-dev.txt; this module must stay importable without scikit-learn.
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    code = "import sys; sys.modules['sklearn'] = None; import ml.sim.run_detector_eval"
+    subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[1], check=True)

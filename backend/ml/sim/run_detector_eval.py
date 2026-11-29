@@ -8,7 +8,6 @@ from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
-from sklearn.metrics import roc_auc_score
 
 BACKEND = Path(__file__).resolve().parents[2]
 if __package__ in (None, ""):
@@ -86,6 +85,9 @@ def calibrate(rows, legacy):
 
 
 def evaluate(rows, threshold):
+    # Imported here so the unit tests that reuse this module do not need the ml-only scikit-learn extra.
+    from sklearn.metrics import roc_auc_score
+
     _, labels, _, raw_scores, _ = zip(*rows)
     return {
         "threshold": threshold,
