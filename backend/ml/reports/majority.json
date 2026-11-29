@@ -1,17 +1,8 @@
 {
  "predictor": "majority",
- "generated": "2026-11-29T07:08:30+00:00",
- "labels": [
-  "curiosity",
-  "empathy",
-  "vulnerability",
-  "deflection",
-  "dominance",
-  "other"
- ],
+ "head_sha256": "04ef84877b5b9630c25fac38ba21688b55a2c543bca12ebb238f8f0bc5a82d7b",
+ "generated": "2026-11-29T16:33:21.324429+00:00",
  "n_eval": 400,
- "annotator_kappa": 0.5893,
- "annotator_raw_agreement": 0.7,
  "vs_gpt": {
   "n": 400,
   "accuracy": 0.3225,
@@ -200,5 +191,15 @@
     127
    ]
   ]
- }
+ },
+ "labels": [
+  "curiosity",
+  "empathy",
+  "vulnerability",
+  "deflection",
+  "dominance",
+  "other"
+ ],
+ "annotator_kappa": 0.5893,
+ "annotator_raw_agreement": 0.7
 }

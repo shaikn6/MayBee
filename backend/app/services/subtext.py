@@ -9,9 +9,15 @@ from functools import cache
 from hashlib import sha256
 from pathlib import Path
 from threading import Lock
-from typing import Annotated, Callable, Protocol
+from typing import Annotated, Callable, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from app.schemas import Subtext, UtteranceTelemetry
@@ -113,7 +119,9 @@ class SubtextContext:
 
 
 class SubtextWriter(Protocol):
-    backend: str
+    @property
+    def backend(self) -> str: ...
+
     fallbacks: int
     ready: bool
 
@@ -135,7 +143,7 @@ def excerpt(text, limit):
 
 
 class TemplateSubtext:
-    backend = "template"
+    backend: Literal["template"] = "template"
     fallbacks = 0
     ready = True
 
@@ -161,7 +169,8 @@ class TemplateSubtext:
         short_replies, long_replies = REPLIES[intent]
         choices = long_replies if long else short_replies
         offset = int.from_bytes(sha256(telemetry.text.encode()).digest()[:4]) % len(choices)
-        replies = (choices + choices)[offset:offset + 3]
+        first, second, third = (choices + choices)[offset:offset + 3]
+        replies = (first, second, third)
         return Subtext(breakdown=breakdown, suggested_replies=replies, writer=self.backend)
 
 
@@ -231,7 +240,7 @@ def invented_facts(replies, context_text: str) -> bool:
 
 
 class MlxSubtext:
-    backend = "mlx"
+    backend: Literal["mlx"] = "mlx"
 
     def __init__(self, model_path: str | None = None, *,
                  generator: Callable[..., str] | None = None, timeout: float = 8):

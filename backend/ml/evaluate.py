@@ -2,14 +2,25 @@
 usage: evaluate.py <predictor: mock|classifier> [--gate-margin 0.05]
 Reports annotator agreement (Cohen's kappa), then accuracy / macro-F1 against each annotator
 and against the subset where both agree. Writes reports/<predictor>.json."""
-import argparse, json, pathlib, sys
+import argparse
+import json
+import pathlib
+import sys
 from datetime import datetime, timezone
-from sklearn.metrics import accuracy_score, cohen_kappa_score, confusion_matrix, f1_score
+from hashlib import sha256
+
+from sklearn.metrics import (
+    accuracy_score,
+    cohen_kappa_score,
+    confusion_matrix,
+    f1_score,
+)
 
 HERE = pathlib.Path(__file__).parent
 DATA = HERE / "data"
 sys.path.insert(0, str(HERE.parent))
-from app.services.intent_classifier import INTENT_LABELS as LABELS, IntentClassifier
+from app.services.intent_classifier import INTENT_LABELS as LABELS  # noqa: E402
+from app.services.intent_classifier import IntentClassifier  # noqa: E402
 
 
 def load(path):
@@ -69,10 +80,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("predictor", choices=PREDICTORS)
     args = ap.parse_args()
+    head_sha256 = sha256((HERE.parent / "app/models/intent_head.json").read_bytes()).hexdigest()
     ids, texts, gpt, claude = load_eval()
     pred = dict(zip(ids, PREDICTORS[args.predictor]([texts[i] for i in ids]), strict=True))
     report = build_report(ids, texts, gpt, claude, pred, predictor=args.predictor,
-                          generated=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+                          head_sha256=head_sha256, generated=datetime.now(timezone.utc).isoformat())
     report.update(
         labels=LABELS,
         annotator_kappa=round(cohen_kappa_score([gpt[i] for i in ids], [claude[i] for i in ids],

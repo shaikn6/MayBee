@@ -28,12 +28,12 @@ LEXICON = {
 WORDS = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)?")
 
 
-def oklch_to_hex(l: float, c: float, h: float) -> str:
+def oklch_to_hex(lightness: float, c: float, h: float) -> str:
     a = c * math.cos(math.radians(h))
     b = c * math.sin(math.radians(h))
-    x = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3
-    y = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3
-    z = (l - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    x = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    y = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    z = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
     linear = (
         4.0767416621 * x - 3.3077115913 * y + 0.2309699292 * z,
         -1.2684380046 * x + 2.6097574011 * y - 0.3413193965 * z,
@@ -47,11 +47,11 @@ def oklch_to_hex(l: float, c: float, h: float) -> str:
 def make_color(intent: str, urgency: float, authenticity: float) -> OKLCHColor:
     from app.schemas import OKLCHColor
 
-    l = round(0.35 + 0.50 * min(1, max(0, authenticity)), 3)
+    lightness = round(0.35 + 0.50 * min(1, max(0, authenticity)), 3)
     c = round(MIN_CHROMA + (MAX_CHROMA - MIN_CHROMA) * min(1, max(0, urgency)), 3)
     h = HUES[intent]
-    return OKLCHColor(l=l, c=c, h=h, css=f"oklch({l:g} {c:g} {h})",
-                      hex=oklch_to_hex(l, c, h))
+    return OKLCHColor(l=lightness, c=c, h=h, css=f"oklch({lightness:g} {c:g} {h})",
+                      hex=oklch_to_hex(lightness, c, h))
 
 
 class ChromaticEncoder:

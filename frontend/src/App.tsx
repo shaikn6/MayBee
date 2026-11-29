@@ -4,15 +4,8 @@ import { ApiError, clearApiKey, createSession, getMe, getSessions, getUsers, set
 import type { Caller, Session } from './api'
 import { Chat } from './components/Chat'
 import { Topology } from './components/Topology'
+import { upsertSession } from './sessions'
 import type { CytoElements, User } from './types'
-
-function upsertSession(list: Session[], session: Session, prepend = false): Session[] {
-  if (prepend) return [session, ...list.filter(item => item.session_id !== session.session_id)]
-  if (list.some(item => item.session_id === session.session_id)) {
-    return list.map(item => item.session_id === session.session_id ? session : item)
-  }
-  return [...list, session]
-}
 
 function Workspace({ caller }: { caller: Caller }) {
   const [active, setActive] = useState<{ id: string; conversation?: CytoElements }>()

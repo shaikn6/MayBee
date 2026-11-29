@@ -14,6 +14,19 @@ Local-first prototype of a conversational co-pilot (**maybe**) and a graph- and 
 
 Starts the backend in dev mode with authentication disabled and opens the UI at http://127.0.0.1:5173 (API on :8000). The first run creates the Python venv and installs npm packages. The encoder uses the classifier when its local head and embedding model are available and logs a warning when it falls back to mock. Set `MAYBEE_ENCODER=mock` to select mock explicitly. With the optional MLX requirements, set `MAYBEE_SUBTEXT=mlx` and point `MAYBEE_MLX_MODEL` to a local model directory to generate subtext and suggested replies.
 
+## Docker quick start
+
+Copy `.env.example` to `.env`. Generate a key with the command below and replace the placeholder in `MAYBEE_API_KEYS` with the output, keeping the `:u_ada` suffix. For multiple users, use comma-separated `key:user_id[:admin]` entries and generate each key separately.
+
+```bash
+cp .env.example .env
+python -c "import secrets;print(secrets.token_urlsafe(32))"
+# Edit .env, then start the service.
+docker compose up --build -d
+```
+
+Open http://127.0.0.1:8000 and enter the key. Compose stores SQLite in the `maybee-data` volume. The image build downloads dependencies and the embedding models. The container uses the bundled models at runtime. GitHub Actions builds the image and checks readiness and API authentication with container networking disabled.
+
 ## Run with API keys
 
 Production is the default when launching the backend directly. Configure at least one unique key of 24 or more characters. Use separate random keys for regular users and admins. With existing dependencies installed, build the UI and start the backend from the repository root.
@@ -72,12 +85,60 @@ The backend stores users and turns in `./data/maybee.db`, relative to its workin
 
 `DELETE /api/users/{user_id}/data` erases the user's sent turns and returns the number of turns and user rows deleted. Seed personas keep their user row. Regular keys can delete their own data. Admin keys can delete data for any user.
 
-## Test
+## CI gates and local checks
+
+The workflow runs on pull requests and pushes to `main`. Use `ci-ok` as the single required status check. It passes only when the backend, model gate, frontend, and Docker jobs succeed. The backend runs `pip-audit -r backend/requirements.txt` and the frontend runs `npm audit --omit=dev --audit-level=high`. Audit findings are logged and audit failures fail their respective jobs.
+
+Install `backend/requirements-dev.txt` for backend checks or `backend/requirements-ml.txt` for model evaluations. Install the frontend dependencies before running the frontend checks.
+
+### Backend
+
+If the embedding models are missing from your cache, first run `.venv/bin/python ml/prefetch_embeddings.py` from `backend/`.
 
 ```bash
-cd backend && .venv/bin/python -m pytest -q
-cd ../frontend && npx oxlint . && npm run build
+cd backend
+.venv/bin/ruff check .
+.venv/bin/mypy app
+.venv/bin/python -m pytest tests -q --cov=app --cov-report=term-missing --cov-fail-under=92
 ```
+
+The backend suite measured 95% line coverage. CI requires 92%. Run `.venv/bin/ruff format --check` for a formatting audit. The existing formatting differences are outside the CI gate.
+
+### Model evaluations
+
+From `backend/`, check the committed reports with `.venv/bin/python ml/gate.py`. To regenerate the reports as CI does, run the following. A fresh cache needs network access for the GoEmotions dataset and embedding models.
+
+```bash
+.venv/bin/python ml/prefetch_embeddings.py
+.venv/bin/python ml/sample_data.py ml/data
+.venv/bin/python ml/evaluate.py classifier
+.venv/bin/python ml/evaluate.py majority
+.venv/bin/python ml/evaluate.py mock
+.venv/bin/python ml/sim/run_detector_eval.py
+.venv/bin/python ml/gate.py
+```
+
+The classifier must reach 0.44 macro-F1 against Claude and beat each baseline by at least 0.25. On held-out simulation seeds, mirroring needs at least 0.85 recall and 0.80 precision, and velocity needs at least 0.90 recall. Each negative scenario family must stay at or below 0.10 false-positive rate. The gate checks that all four reports match the current classifier head, record the 400-example evaluation corpus, and were generated at or after the head file’s modification time. Regenerate the reports after a fresh checkout before running the gate if checkout refreshed the head file’s timestamp. CI uploads the evaluation reports for seven days.
+
+### Frontend
+
+```bash
+cd frontend
+npm test
+npm run lint
+npm run build
+```
+
+### Container smoke test
+
+CI generates a temporary API key, validates the Compose configuration with `docker compose config -q`, builds the image, and starts a container with networking disabled and a read-only root filesystem. The smoke test waits for readiness, checks that the users API requires a key, and uses a generated admin key to create a session and analyze a message. It checks that the response includes an intent label and six intent scores.
+
+### Known gaps
+
+- Base images use tags and requirements use version pins. Digest and hash pins are still pending.
+- Image publishing and image vulnerability scanning are still pending.
+- API keys are passed as plain environment variables.
+- CI builds the Docker image. The image has yet to be built on a developer machine.
 
 ## Seed personas
 

@@ -3,13 +3,12 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-
-from app.settings import ID_PATTERN
 from app.services.chromatic_encoder import MAX_CHROMA, MIN_CHROMA
+from app.settings import ID_PATTERN
 
 
 class OKLCHColor(BaseModel):
-    l: float = Field(ge=0.35, le=0.85)
+    l: float = Field(ge=0.35, le=0.85)  # noqa: E741 (OKLCH API field)
     c: float = Field(ge=MIN_CHROMA, le=MAX_CHROMA)
     h: float = Field(ge=0, le=360)
     css: str

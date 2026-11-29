@@ -5,8 +5,8 @@ import numpy as np
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import StratifiedKFold
 from threadpoolctl import threadpool_limits
-
 from train import HERE, MODEL, fit_head, training_embeddings, training_rows
+
 from app.services.intent_classifier import INTENT_LABELS, labels_from_probabilities
 
 MODELS = (

@@ -1,8 +1,8 @@
 import os
+import re
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
-import re
 
 ID_PATTERN = r"^[A-Za-z0-9_.-]{1,64}$"
 

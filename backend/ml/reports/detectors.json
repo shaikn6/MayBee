@@ -1,4 +1,6 @@
 {
+  "n_eval": 400,
+  "head_sha256": "04ef84877b5b9630c25fac38ba21688b55a2c543bca12ebb238f8f0bc5a82d7b",
   "calibration_seeds": [
     0,
     95
@@ -342,5 +344,6 @@
         }
       }
     }
-  }
+  },
+  "generated": "2026-11-29T16:33:25.039636+00:00"
 }

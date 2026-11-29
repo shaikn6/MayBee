@@ -1,5 +1,4 @@
 import json
-import logging
 import re
 from uuid import uuid4
 
@@ -7,10 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+import app.main as main
 from app.schemas import Alert
 from app.settings import Principal
-
-import app.main as main
 
 ADA = "a" * 24
 ADMIN = "b" * 24

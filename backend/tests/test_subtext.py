@@ -8,7 +8,13 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.services.chromatic_encoder import HUES, ChromaticEncoder
-from app.services.subtext import CONTEXT_READINGS, MlxSubtext, REPLIES, SubtextContext, TemplateSubtext
+from app.services.subtext import (
+    CONTEXT_READINGS,
+    REPLIES,
+    MlxSubtext,
+    SubtextContext,
+    TemplateSubtext,
+)
 
 
 def utterance(text="I understand and support you", *, previous="I had a difficult day."):

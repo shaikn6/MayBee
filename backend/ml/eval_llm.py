@@ -1,17 +1,23 @@
 """One-shot zero-shot check of a local MLX LLM as an intent classifier (rubric prompt fixed in advance,
 no tuning on the eval set). Reads next-token probabilities for the six label words.
 usage: eval_llm.py <local mlx model dir>"""
-import json, pathlib, sys, time
+import json
+import pathlib
+import sys
+import time
+
 import mlx.core as mx
 from mlx_lm import load
+
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from evaluate import build_report, load_eval
+
 from app.services.intent_classifier import INTENT_LABELS
 
 path = sys.argv[1]
 model, tok = load(path)
 rubric = (pathlib.Path(__file__).parent / "data" / "RUBRIC.md").read_text()
-first = [tok.encode(l)[0] for l in INTENT_LABELS]
+first = [tok.encode(label)[0] for label in INTENT_LABELS]
 assert len(set(first)) == len(INTENT_LABELS), "label first tokens collide"
 
 def probs(text):

@@ -2,7 +2,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from app.services.graphify import MIN_REPLIES, detect_mirroring, mirroring_alerts, turn_features
+from app.services.graphify import (
+    MIN_REPLIES,
+    detect_mirroring,
+    mirroring_alerts,
+    turn_features,
+)
 
 
 @pytest.fixture

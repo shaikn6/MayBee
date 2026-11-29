@@ -9,16 +9,15 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import numpy as np
-from sklearn.linear_model import LogisticRegression
-
 from sample_data import N_TRAIN, training_texts
+from sklearn.linear_model import LogisticRegression
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
 EMB_CACHE = HERE.parents[1] / ".models" / "emb_cache"
 sys.path.insert(0, str(HERE.parent))
 
-from app.services.intent_classifier import HEAD, INTENT_LABELS, MODEL, embedding_model
+from app.services.intent_classifier import HEAD, INTENT_LABELS, MODEL, embedding_model  # noqa: E402
 
 
 def training_rows():

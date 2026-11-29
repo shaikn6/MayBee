@@ -1,15 +1,15 @@
 import logging
 import secrets
-from dataclasses import asdict
 from contextlib import asynccontextmanager, nullcontext
+from dataclasses import asdict
 from threading import Lock, RLock, Thread
 from time import monotonic, perf_counter
 from typing import Literal
 
 from anyio import create_task_group, sleep
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, WebSocket
-from fastapi.exceptions import RequestValidationError, WebSocketRequestValidationError
 from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError, WebSocketRequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import ValidationError
@@ -20,14 +20,31 @@ from starlette.staticfiles import StaticFiles
 
 from app.agents.workflow import build_workflows, candidate_exclusions, ingest_turn
 from app.schemas import ChatMessage, CreateSession, ResourceID
-from app.security import (ERRORS, Metrics, RateLimiter, RequestControls, RequestTelemetry,
-                          authenticate, cors_options, error_response, is_api, rate_limit, require_user)
-from app.settings import ID_PATTERN as ID_PATTERN, Settings
+from app.security import (
+    ERRORS,
+    Metrics,
+    RateLimiter,
+    RequestControls,
+    RequestTelemetry,
+    authenticate,
+    cors_options,
+    error_response,
+    is_api,
+    rate_limit,
+    require_user,
+)
 from app.seed import PERSONAS, SEED_URGENCY, seed
 from app.services.chromatic_encoder import ChromaticEncoder
-from app.services.graphify import GraphRepository, placeholder_user, style_mix, style_vector
+from app.services.graphify import (
+    GraphRepository,
+    placeholder_user,
+    style_mix,
+    style_vector,
+)
 from app.services.subtext import MlxSubtext, build_subtext_writer
 from app.services.vectors import VectorRepository, embedding
+from app.settings import ID_PATTERN as ID_PATTERN
+from app.settings import Settings
 from app.storage import ERASE_COUNTS, SQLiteStore, retention_cutoff
 
 lock = RLock()
@@ -458,7 +475,7 @@ async def chat(socket: WebSocket, session_id: ResourceID):
         except HTTPException as error:
             await socket.send_json({
                 "error": ERRORS.get(error.status_code, "request_failed"),
-                **({"retry_after": int(error.headers["Retry-After"])} if error.status_code == 429 else {}),
+                **({"retry_after": int(error.headers["Retry-After"])} if error.status_code == 429 and error.headers is not None else {}),
             })
         except Exception:
             await socket.send_json({"error": "internal_error"})

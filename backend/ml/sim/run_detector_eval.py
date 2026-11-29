@@ -1,7 +1,10 @@
 """Calibrate thresholds on one seed range and report results on a disjoint range."""
 
+import itertools
 import json
 import sys
+from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -11,10 +14,9 @@ BACKEND = Path(__file__).resolve().parents[2]
 if __package__ in (None, ""):
     sys.path.insert(0, str(BACKEND))
 
-import itertools
-
-from app.services import graphify as graph
-from ml.sim import scenarios
+from app.services import graphify as graph  # noqa: E402
+from ml.sample_data import N_EVAL  # noqa: E402
+from ml.sim import scenarios  # noqa: E402
 
 CALIBRATION_SEEDS = range(96)
 TEST_SEEDS = range(10_000, 10_096)
@@ -179,6 +181,9 @@ def markdown(report):
 
 def main():
     report = {
+        # n_eval records the shared evaluation protocol's labeled corpus size.
+        "n_eval": N_EVAL,
+        "head_sha256": sha256((BACKEND / "app/models/intent_head.json").read_bytes()).hexdigest(),
         "calibration_seeds": [CALIBRATION_SEEDS.start, CALIBRATION_SEEDS.stop - 1],
         "held_out_seeds": [TEST_SEEDS.start, TEST_SEEDS.stop - 1],
         "cases_per_family_per_split": len(TEST_SEEDS),
@@ -199,6 +204,7 @@ def main():
             "calibration": calibration,
             "held_out": {"old": evaluate(rows, old), "calibrated": evaluate(rows, selected)},
         }
+    report["generated"] = datetime.now(UTC).isoformat()
     output = BACKEND / "ml" / "reports"
     (output / "detectors.json").write_text(json.dumps(report, indent=2) + "\n")
     (output / "detectors.md").write_text(markdown(report))
