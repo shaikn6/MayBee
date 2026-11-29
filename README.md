@@ -71,7 +71,7 @@ See the [environment-variable table](CONTRACT.md#environment-variables) and [run
 
 ## CI gates and local checks
 
-The workflow runs on pull requests and pushes to `main`. Use `ci-ok` as the single required status check. It passes only when the backend, model gate, frontend, and Docker jobs succeed. The backend runs `pip-audit -r backend/requirements.txt` and the frontend runs `npm audit --omit=dev --audit-level=high`. Audit findings are logged and audit failures fail their respective jobs.
+The workflow runs on pull requests and pushes to `main`. `ci-ok` is the intended single required status check; branch protection is not configured yet, so nothing enforces it today. It passes only when the backend, model gate, frontend, and Docker jobs succeed. The backend runs `pip-audit -r backend/requirements.txt` and the frontend runs `npm audit --omit=dev --audit-level=high`. Audit findings are logged and audit failures fail their respective jobs.
 
 Install `backend/requirements-dev.txt` for backend checks or `backend/requirements-ml.txt` for model evaluations. Install the frontend dependencies before running the frontend checks.
 

@@ -28,7 +28,9 @@ and suggested replies. The held-out table includes the earlier Qwen classificati
   the practical ceiling: no model can be expected to agree with a labeler more than the labelers
   agree with each other.
 - Selection (model, C, class weights, abstention) used cross-validation on training rows only.
-  The held-out set was scored once after selection.
+  The held-out set was scored three times in total: for the first trained head (macro-F1 0.40), for the
+  head chosen by cross-validation (0.47, the shipped one) and for the zero-shot LLM comparison (0.39). No
+  setting was chosen by looking at those scores; the 0.47 head was picked by cross-validation before it was scored.
 
 ## Held-out results (400 messages, labels = Claude)
 | Predictor | Accuracy | Macro-F1 |

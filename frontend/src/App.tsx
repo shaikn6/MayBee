@@ -60,7 +60,7 @@ function Workspace({ caller }: { caller: Caller }) {
 
   return (
     <main className="workspace">
-      <Chat key={sessionId} sessionId={sessionId} users={users} usersById={usersById} usersStatus={usersStatus} sender={sender}
+      <Chat key={`chat:${sessionId}`} sessionId={sessionId} users={users} usersById={usersById} usersStatus={usersStatus} sender={sender}
         senderLocked={!caller.admin} onSender={setSender} sessionPicker={caller.dev ? undefined : <>
           <label className="sender">
             Chat with
@@ -86,7 +86,7 @@ function Workspace({ caller }: { caller: Caller }) {
             ? { ...current, id: result.telemetry.session_id, conversation: result.graph }
             : current)
         }} />
-      <Topology key={sessionId} sessionId={sessionId} conversation={active?.conversation}
+      <Topology key={`graph:${sessionId}`} sessionId={sessionId} conversation={active?.conversation}
         usersById={usersById} selected={usersById.get(sender)} />
     </main>
   )
