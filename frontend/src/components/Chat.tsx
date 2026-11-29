@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { analyze } from '../api'
 import type { AnalyzeResponse, User, UtteranceTelemetry } from '../types'
@@ -42,15 +42,18 @@ const Bubble = memo(function Bubble({ telemetry, senderName, selected, onSelect 
 })
 
 interface Props {
-  sessionId: string
+  sessionId?: string
+  sessionPicker?: ReactNode
   users: User[]
+  usersById: ReadonlyMap<string, User>
   usersStatus: string
   sender: string
+  senderLocked: boolean
   onSender: (id: string) => void
   onAnalyze: (result: AnalyzeResponse) => void
 }
 
-export function Chat({ sessionId, users, usersStatus, sender, onSender, onAnalyze }: Props) {
+export function Chat({ sessionId, sessionPicker, users, usersById, usersStatus, sender, senderLocked, onSender, onAnalyze }: Props) {
   const [turns, setTurns] = useState<Pick<AnalyzeResponse, 'telemetry' | 'subtext'>[]>([])
   const [selected, setSelected] = useState<string>()
   const [draft, setDraft] = useState('')
@@ -58,7 +61,6 @@ export function Chat({ sessionId, users, usersStatus, sender, onSender, onAnalyz
   const [error, setError] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
   const log = useRef<HTMLDivElement>(null)
-  const usersById = useMemo(() => new Map(users.map(user => [user.user_id, user])), [users])
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
@@ -73,7 +75,7 @@ export function Chat({ sessionId, users, usersStatus, sender, onSender, onAnalyz
 
   async function send(event: FormEvent) {
     event.preventDefault()
-    if (!sender || !draft.trim() || sending) return
+    if (!sessionId || !sender || !draft.trim() || sending) return
     const text = draft
     setSending(true)
     setError('')
@@ -95,16 +97,16 @@ export function Chat({ sessionId, users, usersStatus, sender, onSender, onAnalyz
     <section className="pane chat" aria-labelledby="chat-heading">
       <header className="pane-header">
         <h2 id="chat-heading">Chromatic chat</h2>
-        <label className="sender">
+        {sessionPicker ?? <label className="sender">
           Sender
-          <select value={sender} onChange={event => onSender(event.target.value)} disabled={!users.length}>
+          <select value={sender} onChange={event => onSender(event.target.value)} disabled={senderLocked || !users.length}>
             {users.length ? users.map(user => <option key={user.user_id} value={user.user_id}>{user.name}</option>) :
-              <option value="">{usersStatus}</option>}
+              <option value={sender}>{usersStatus}</option>}
           </select>
-        </label>
+        </label>}
       </header>
       <div className="messages" role="log" aria-label="Conversation" ref={log}>
-        {!turns.length && <p className="empty">Send a message to start the conversation.</p>}
+        {!turns.length && <p className="empty">{sessionId ? 'Send a message to start the conversation.' : 'Choose someone to chat with.'}</p>}
         {turns.map(({ telemetry }) => (
           <Bubble key={telemetry.turn_id} telemetry={telemetry}
             senderName={usersById.get(telemetry.sender_id)?.name ?? telemetry.sender_id}
@@ -118,10 +120,10 @@ export function Chat({ sessionId, users, usersStatus, sender, onSender, onAnalyz
       <form className="composer" onSubmit={send}>
         {error && <p role="alert" className="warning">{error}</p>}
         <div className="compose-row">
-          <textarea ref={input} aria-label="Message" placeholder="Write a message…" rows={2}
+          <textarea ref={input} aria-label="Message" placeholder="Write a message…" rows={2} maxLength={2000} disabled={!sessionId}
             value={draft} onChange={event => setDraft(event.target.value)}
             onKeyDown={submitOnEnter} />
-          <button type="submit" disabled={sending || !sender || !draft.trim()}>
+          <button type="submit" disabled={!sessionId || sending || !sender || !draft.trim()}>
             {sending ? 'Analyzing…' : 'Send'} <span aria-hidden="true">↑</span>
           </button>
         </div>

@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import create_app
 
 
 @pytest.mark.parametrize(("spacing", "partner_count", "message", "flagged"), [
@@ -14,7 +14,7 @@ from app.main import app
 ])
 def test_velocity_and_match_visibility(spacing, partner_count, message, flagged):
     start = datetime(2026, 11, 29, tzinfo=UTC)
-    with TestClient(app) as client:
+    with TestClient(create_app()) as client:
         for index in range(4):
             partner = f"partner_{index % partner_count}"
             timestamp = start + timedelta(seconds=spacing * index)

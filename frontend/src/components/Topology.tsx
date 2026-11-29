@@ -50,31 +50,34 @@ function Graph({ elements, view }: { elements: CytoElements; view: GraphView }) 
 }
 
 interface Props {
-  sessionId: string
+  sessionId?: string
   conversation?: CytoElements
   selected?: User
-  users: User[]
+  usersById: ReadonlyMap<string, User>
 }
 
-export function Topology({ sessionId, conversation, selected, users }: Props) {
+export function Topology({ sessionId, conversation, selected, usersById }: Props) {
   const [view, setView] = useState<GraphView>('conversation')
   const [graph, setGraph] = useState<GraphResponse>()
   const [matches, setMatches] = useState<MatchesResponse>()
-  const [graphError, setGraphError] = useState<GraphView>()
-  const [matchError, setMatchError] = useState<string>()
+  const [graphError, setGraphError] = useState<{ view: GraphView; message: string }>()
+  const [matchError, setMatchError] = useState<{ userId: string; message: string }>()
   const userId = selected?.user_id
 
+  const conversationUpdate = view === 'conversation' ? conversation : undefined
+
   useEffect(() => {
+    if (!sessionId && view === 'conversation') return
     const controller = new AbortController()
     getGraph(sessionId, view, controller.signal).then(result => {
       if (controller.signal.aborted) return
       setGraph(result)
       setGraphError(undefined)
-    }).catch(() => {
-      if (!controller.signal.aborted) setGraphError(view)
+    }).catch(error => {
+      if (!controller.signal.aborted) setGraphError({ view, message: error.message })
     })
     return () => controller.abort()
-  }, [sessionId, view, conversation])
+  }, [sessionId, view, conversationUpdate])
 
   useEffect(() => {
     if (!userId) return
@@ -83,8 +86,8 @@ export function Topology({ sessionId, conversation, selected, users }: Props) {
       if (controller.signal.aborted) return
       setMatches(result)
       setMatchError(undefined)
-    }).catch(() => {
-      if (!controller.signal.aborted) setMatchError(userId)
+    }).catch(error => {
+      if (!controller.signal.aborted) setMatchError({ userId, message: error.message })
     })
     return () => controller.abort()
   }, [userId, conversation])
@@ -93,7 +96,7 @@ export function Topology({ sessionId, conversation, selected, users }: Props) {
   const elements = view === 'conversation' && conversation ? conversation : currentGraph?.elements
   const currentMatches = matches?.user_id === userId ? matches : undefined
   const alerts = graph?.alerts ?? currentMatches?.alerts ?? []
-  const name = (id: string) => users.find(user => user.user_id === id)?.name ?? id
+  const name = (id: string) => usersById.get(id)?.name ?? id
 
   return (
     <section className="pane topology" aria-labelledby="graph-heading">
@@ -109,14 +112,15 @@ export function Topology({ sessionId, conversation, selected, users }: Props) {
       </header>
       <div className="graph">
         {elements?.nodes.length ? <Graph elements={elements} view={view} /> :
-          <p className="empty">{elements ? 'No nodes in this view yet.' : graphError !== view && 'Loading topology…'}</p>}
+          <p className="empty">{elements ? 'No nodes in this view yet.' : graphError?.view !== view &&
+            (view === 'conversation' && !sessionId ? 'Choose a conversation to see its graph.' : 'Loading topology…')}</p>}
       </div>
       <div className="graph-key">
         <span>{elements ? `${elements.nodes.length} nodes · ${elements.edges.length} links` : 'Topology'}</span>
         {currentGraph?.symmetry !== undefined && <span>Symmetry {currentGraph.symmetry.toFixed(2)}</span>}
         <span><i /> Flagged user</span>
       </div>
-      {graphError === view && <p role="alert" className="warning graph-section">Could not load graph data.</p>}
+      {graphError?.view === view && <p role="alert" className="warning graph-section">{graphError.message}</p>}
       <section className="graph-section">
         <h3>Anomaly alerts</h3>
         {alerts.length ? <ul className="results">
@@ -132,7 +136,7 @@ export function Topology({ sessionId, conversation, selected, users }: Props) {
       </section>
       <section className="graph-section">
         <h3>{selected ? `Matches for ${selected.name}` : 'User matches'}</h3>
-        {userId && matchError === userId && <p role="alert" className="warning">Could not load matches.</p>}
+        {userId && matchError?.userId === userId && <p role="alert" className="warning">{matchError.message}</p>}
         {currentMatches ? <>
           {currentMatches.matches.length ? <ul className="results">
             {currentMatches.matches.map(match => <li key={match.user_id}>
@@ -146,7 +150,7 @@ export function Topology({ sessionId, conversation, selected, users }: Props) {
               <strong>{match.name}</strong><p>{match.reason}</p>
             </li>)}
           </ul> : <p className="muted">No excluded users.</p>}
-        </> : <p className="muted">{selected ? matchError !== userId && 'Loading matches…' : 'Select a sender to see matches.'}</p>}
+        </> : <p className="muted">{selected ? matchError?.userId !== userId && 'Loading matches…' : 'Select a sender to see matches.'}</p>}
       </section>
     </section>
   )

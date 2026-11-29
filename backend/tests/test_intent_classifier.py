@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import create_app
 from app.schemas import UtteranceTelemetry
 from app.services.chromatic_encoder import HUES, MIN_CHROMA, ChromaticEncoder
 from app.services.intent_classifier import IntentClassifier
@@ -68,10 +68,11 @@ def test_attribution(classifier):
 def test_classifier_chat(monkeypatch):
     monkeypatch.setenv("MAYBEE_ENCODER", "classifier")
     monkeypatch.setenv("MAYBEE_SUBTEXT", "template")
-    with TestClient(app) as client:
+    with TestClient(create_app()) as client:
         assert client.get("/api/health").json() == {
             "status": "ok", "llm": "mock", "encoder": "classifier",
             "subtext": "template", "subtext_fallbacks": 0, "subtext_ready": True,
+            "store": "ok", "turns": 40,
         }
         oversized = client.post("/api/chat/analyze", json={
             "session_id": "classifier-test", "sender_id": "test", "text": "x" * 3000,

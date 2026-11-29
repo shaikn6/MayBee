@@ -1,9 +1,10 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
 
+from app.settings import ID_PATTERN
 from app.services.chromatic_encoder import MAX_CHROMA, MIN_CHROMA
 
 
@@ -63,8 +64,15 @@ class Alert(BaseModel):
     evidence: str | None = None
 
 
+ResourceID = Annotated[str, Field(pattern=ID_PATTERN)]
+
+
+class CreateSession(BaseModel):
+    with_user: ResourceID
+
+
 class ChatMessage(BaseModel):
-    session_id: str = Field(min_length=1)
-    sender_id: str = Field(min_length=1)
+    session_id: ResourceID
+    sender_id: ResourceID
     text: str = Field(min_length=1, max_length=2000)
     timestamp: datetime | None = None

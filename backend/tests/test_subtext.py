@@ -6,7 +6,7 @@ from threading import Event
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import create_app
 from app.services.chromatic_encoder import HUES, ChromaticEncoder
 from app.services.subtext import CONTEXT_READINGS, MlxSubtext, REPLIES, SubtextContext, TemplateSubtext
 
@@ -159,7 +159,7 @@ def test_mlx_instruction_like_text_falls_back(field, caplog):
 
 
 def test_mirroring_warning_requires_counterpart_and_target():
-    with TestClient(app) as client:
+    with TestClient(create_app()) as client:
         def analyze(session, sender):
             response = client.post("/api/chat/analyze", json={
                 "session_id": session, "sender_id": sender, "text": "I understand.",
@@ -195,7 +195,7 @@ def test_health_reports_mlx_readiness_and_fallbacks(monkeypatch):
 
     monkeypatch.setattr(MlxSubtext, "_load_generator", lambda self: generate)
     monkeypatch.setattr(MlxSubtext, "warm", track_warmup)
-    with TestClient(app) as client:
+    with TestClient(create_app()) as client:
         message = {"session_id": "new", "sender_id": "u_ada", "text": "I understand."}
         try:
             assert entered_warmup.wait(5)

@@ -10,7 +10,7 @@ if [ ! -x backend/.venv/bin/python ]; then
 fi
 [ -d frontend/node_modules ] || (cd frontend && npm install --silent)
 
-backend/.venv/bin/python -m uvicorn app.main:app --app-dir backend --port 8000 &
+MAYBEE_ENV=dev backend/.venv/bin/python -m uvicorn --no-access-log --no-proxy-headers --ws-max-size "${MAYBEE_MAX_BODY_BYTES:-16384}" app.main:app --app-dir backend --port 8000 &
 BACK=$!
 trap 'kill $BACK 2>/dev/null' EXIT INT TERM
 echo "maybee: http://127.0.0.1:5173  (API http://127.0.0.1:8000/api/health)"

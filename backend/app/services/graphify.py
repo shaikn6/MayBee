@@ -43,6 +43,10 @@ VELOCITY_WINDOW_SECONDS = 300
 VELOCITY_MIN_PARTNERS = 4
 
 
+def placeholder_user(user_id):
+    return dict(name=user_id, bio="", color=make_color("curiosity", 0, COLD_START_AUTHENTICITY))
+
+
 @dataclass(frozen=True, eq=False)
 class TurnFeatures:
     sender_id: str
@@ -67,8 +71,10 @@ class DetectorScore:
                 and self.n_partners >= min_partners)
 
 
-def turn_features(turn, partner_id):
-    return TurnFeatures(turn.sender_id, partner_id, turn.timestamp, style_vector(turn.text), turn.color.c)
+def turn_features(turn, partner_id, style=None):
+    if style is None:
+        style = style_vector(turn.text)
+    return TurnFeatures(turn.sender_id, partner_id, turn.timestamp, style, turn.color.c)
 
 
 @lru_cache
@@ -216,8 +222,11 @@ class GraphRepository:
 
     def ensure_user(self, user_id, name=None, bio="", intent="curiosity", urgency=0):
         if user_id not in self.network:
-            self.add_user(user_id, user_id if name is None else name, bio,
-                          make_color(intent, urgency, COLD_START_AUTHENTICITY))
+            if name is None and not bio and intent == "curiosity" and urgency == 0:
+                self.add_user(user_id, **placeholder_user(user_id))
+            else:
+                self.add_user(user_id, user_id if name is None else name, bio,
+                              make_color(intent, urgency, COLD_START_AUTHENTICITY))
 
     def intent_profile(self, user_id: str) -> dict[str, float]:
         history = self.histories.get(user_id, [])
@@ -232,11 +241,11 @@ class GraphRepository:
         baseline = np.mean([normalized_style(turn.style) for turn in history], axis=0)
         return 1 - style_distance(baseline, style_mix(message))
 
-    def add_turn(self, turn):
+    def add_turn(self, turn, style=None, *, replay=False):
         session = self.sessions[turn.session_id]
         previous = session[-1] if session else None
         partner = previous.sender_id if previous and previous.sender_id != turn.sender_id else None
-        features = self.features[turn.turn_id] = turn_features(turn, partner)
+        features = self.features[turn.turn_id] = turn_features(turn, partner, style)
         self.feature_histories[turn.sender_id].append(features)
         self.conversation.add_node(turn.turn_id, turn=turn)
         if previous:
@@ -249,9 +258,14 @@ class GraphRepository:
             )
             self.conversation.add_edge(previous.turn_id, turn.turn_id, metrics=metrics)
             if previous.sender_id != turn.sender_id:
-                self._update_network(previous, turn)
+                self.replies[turn.sender_id, previous.sender_id].append((previous, turn))
+                if not replay:
+                    self._update_network(turn.sender_id, previous.sender_id)
+                    self._refresh_mirroring_alerts()
         session.append(turn)
         self.histories[turn.sender_id].append(turn)
+        if replay:
+            return
         velocity = self._velocity_alert(turn.sender_id)
         for index, alert in enumerate(self.alerts):
             if alert.type == "velocity_quarantine" and alert.user_id == turn.sender_id:
@@ -261,20 +275,42 @@ class GraphRepository:
             if velocity is not None:
                 self.alerts.append(velocity)
 
-    def _velocity_alert(self, user):
+    def _velocity_alert(self, user, turn_order=None):
         turns = self.feature_histories[user]
         result = detect_velocity(turns)
         if not result.meets(VELOCITY_THRESHOLD, VELOCITY_MIN_PARTNERS, VELOCITY_MIN_PARTNERS):
             return None
         partners = {t.partner_id for t in velocity_window(turns) if t.partner_id is not None}
-        strongest = min(partners, key=lambda partner: (-self.network[user][partner]["depth"], partner))
+        def depth(partner):
+            if turn_order is None:
+                return self.network[user][partner]["depth"]
+            # Live ingestion evaluates velocity at this user's last turn.
+            last = turn_order[self.histories[user][-1].turn_id]
+            return sum(turn_order[reply.turn_id] <= last
+                       for pair in ((user, partner), (partner, user))
+                       for _, reply in self.replies.get(pair, ()))
+
+        strongest = min(partners, key=lambda partner: (-depth(partner), partner))
         return Alert(type="velocity_quarantine", user_id=user, target_id=strongest,
                      severity=result.score, evidence=result.evidence,
                      detail=f"High mean chroma ({result.score * MAX_CHROMA:.2f}) across recent partners.")
 
-    def _update_network(self, previous, turn):
-        user, target = turn.sender_id, previous.sender_id
-        self.replies[user, target].append((previous, turn))
+    def finish_replay(self):
+        turn_order = {turn_id: index for index, turn_id in enumerate(self.conversation)}
+        seen = set()
+        for user, target in self.replies:
+            if (target, user) in seen:
+                continue
+            seen.add((user, target))
+            forward = self.replies[user, target]
+            reverse = self.replies.get((target, user))
+            # Match the accumulation order used by the last live update.
+            if reverse and turn_order[reverse[-1][1].turn_id] > turn_order[forward[-1][1].turn_id]:
+                self._update_network(target, user)
+            else:
+                self._update_network(user, target)
+
+    def _update_network(self, user, target):
         forward = self.replies[user, target]
         reverse = self.replies.get((target, user), [])
         pairs = forward + reverse
@@ -291,6 +327,15 @@ class GraphRepository:
                               ])))
 
         self._network_version += 1
+
+    def refresh_alerts(self):
+        self.alerts = []
+        self._refresh_mirroring_alerts()
+        turn_order = {turn_id: index for index, turn_id in enumerate(self.conversation)}
+        self.alerts.extend(alert for user in self.histories
+                           if (alert := self._velocity_alert(user, turn_order)) is not None)
+
+    def _refresh_mirroring_alerts(self):
         feature_pairs = [(self.features[p.turn_id], self.features[r.turn_id])
                          for pairs in self.replies.values() for p, r in pairs]
         self.alerts = mirroring_alerts(detect_mirroring(
@@ -321,12 +366,20 @@ class GraphRepository:
                 + 0.2 * min(edge.get("depth", 0) / 8, 1)
                 + 0.1 * min(len(shared) / 2, 1))
 
-    def cytoscape(self, session_id, view="conversation"):
+    def cytoscape(self, session_id, view="conversation", visible_users: set[str] | None = None):
         if view == "network":
-            nodes = [dict(id=user, label=data["name"], color=data["color"].hex,
-                          css=data["color"].css, flagged=self.flagged(user))
-                     for user, data in self.network.nodes(data=True)]
-            graph = self.network
+            graph = self.network if visible_users is None else self.network.subgraph(visible_users)
+            nodes = []
+            for user, data in graph.nodes(data=True):
+                node = dict(id=user, label=data["name"], color=data["color"].hex, css=data["color"].css)
+                if visible_users is None:
+                    node["flagged"] = self.flagged(user)
+                nodes.append(node)
+            if visible_users is not None:
+                for user in sorted(visible_users - graph.nodes):
+                    profile = placeholder_user(user)
+                    color = profile["color"]
+                    nodes.append(dict(id=user, label=profile["name"], color=color.hex, css=color.css))
         else:
             turns = self.sessions.get(session_id, [])
             nodes = [dict(id=t.turn_id, label=t.text, color=t.color.hex, css=t.color.css,

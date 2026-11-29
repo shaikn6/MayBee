@@ -160,3 +160,21 @@ textarea {
 @media (max-width: 52rem) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
 }
+
+.key-gate {
+  max-width: 24rem;
+  margin: 4rem auto;
+  padding: 1.5rem;
+}
+
+.key-gate form {
+  display: grid;
+  gap: .75rem;
+}
+
+.key-gate input,
+.key-gate button {
+  border: 1px solid currentColor;
+  border-radius: .4rem;
+  padding: .5rem .75rem;
+}

@@ -39,6 +39,8 @@ class VectorRepository:
         ])
 
     def complementary(self, scores):
+        if not self.profile_ids:
+            return []
         query = [0.05] * len(HUES)
         for source, target in COMPLEMENTS.items():
             query[list(HUES).index(target)] += scores[source]

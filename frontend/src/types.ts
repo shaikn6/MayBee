@@ -75,7 +75,7 @@ export interface GraphResponse {
 export interface User {
   user_id: string
   name: string
-  bio: string
+  bio?: string
   color: OKLCHColor
   flagged: boolean
 }

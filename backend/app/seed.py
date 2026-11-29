@@ -2,6 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 from app.schemas import ChatMessage
 
+SEED_URGENCY = 0.35
+
 PERSONAS = {
     "u_ada": ("Ada", "Curious and warm.", "curiosity"),
     "u_ben": ("Ben", "Analytical and quick to deflect.", "deflection"),
@@ -27,9 +29,9 @@ MIRROR_SESSIONS = (
 
 def seed(graphs, maybe):
     for user, (name, bio, intent) in PERSONAS.items():
-        graphs.ensure_user(user, name, bio, intent, urgency=0.35)
+        graphs.ensure_user(user, name, bio, intent, urgency=SEED_URGENCY)
 
-    timestamp = datetime(2026, 1, 1, tzinfo=UTC)
+    timestamp = datetime.now(UTC) - timedelta(hours=1)
 
     def add(session, user, text):
         nonlocal timestamp

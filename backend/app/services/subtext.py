@@ -270,8 +270,15 @@ class MlxSubtext:
         with self._state_lock:
             if self._pending is not None and not self._pending.done():
                 raise SubtextGenerationError("previous MLX generation is still running")
-            self._pending = self._executor.submit(function, **kwargs)
-            return self._pending
+            future = self._pending = self._executor.submit(function, **kwargs)
+
+        def release(done):
+            with self._state_lock:
+                if self._pending is done:
+                    self._pending = None
+
+        future.add_done_callback(release)
+        return future
 
     def _warm(self):
         if self.ready:

@@ -33,17 +33,35 @@ class MatchState(TypedDict, total=False):
     result: dict
 
 
+def candidate_exclusions(graphs, profile):
+    vulnerable = profile["vulnerability"] >= VULNERABILITY_THRESHOLD
+    exclusions = {}
+    for alert in graphs.alerts:
+        if alert.type == "asymmetric_mirroring":
+            exclusions[alert.user_id] = "Flagged for asymmetric mirroring"
+        elif vulnerable and alert.type == "velocity_quarantine":
+            exclusions.setdefault(alert.user_id, "Velocity quarantine (protecting high-vulnerability profile)")
+    return exclusions
+
+
 def last_counterpart(session_turns, sender_id):
     return next((turn for turn in reversed(session_turns) if turn.sender_id != sender_id), None)
 
 
-def build_workflows(encoder, graphs, vectors):
+def ingest_turn(graphs, vectors, turn, style=None, *, replay=False):
+    graphs.ensure_user(turn.sender_id)
+    graphs.add_turn(turn, style, replay=replay)
+    if not replay:
+        vectors.save_profile(turn.sender_id, graphs.intent_profile(turn.sender_id))
+
+
+def build_workflows(encoder, graphs, vectors, record=None, current_graphs=None):
     def ingest_message(state):
         message = state["message"]
         timestamp = message.timestamp or datetime.now(UTC)
         if timestamp.tzinfo is None:
             timestamp = timestamp.replace(tzinfo=UTC)
-        return {"timestamp": timestamp}
+        return {"timestamp": timestamp.astimezone(UTC)}
 
     def chromatic_encode(state):
         message = state["message"]
@@ -59,18 +77,22 @@ def build_workflows(encoder, graphs, vectors):
 
     def update_conversation_graph(state):
         turn = state["telemetry"]
-        graphs.add_turn(turn)
-        vectors.save_profile(turn.sender_id, graphs.intent_profile(turn.sender_id))
-        return {"graph": graphs.cytoscape(turn.session_id)}
+        if record is None:
+            ingest_turn(graphs, vectors, turn)
+        else:
+            record(turn)
+        repository = current_graphs() if current_graphs else graphs
+        return {"graph": repository.cytoscape(turn.session_id)}
 
     def analyze_subtext(state):
         turn = state["telemetry"]
-        session = graphs.sessions[turn.session_id]
+        repository = current_graphs() if current_graphs else graphs
+        session = repository.sessions[turn.session_id]
         previous = last_counterpart(session, turn.sender_id)
         sender_turns = []
         counterparts = set()
         alerted_counterparts = {
-            alert.user_id for alert in graphs.alerts
+            alert.user_id for alert in repository.alerts
             if alert.type == "asymmetric_mirroring" and alert.target_id == turn.sender_id
         }
         for entry in reversed(session):
@@ -118,16 +140,9 @@ def build_workflows(encoder, graphs, vectors):
 
     def filter_flagged(state):
         matches, excluded = [], []
-        vulnerable = state["profile"]["vulnerability"] >= VULNERABILITY_THRESHOLD
-        alerted_users = {alert.user_id for alert in graphs.alerts}
-        flags_by_user = {user: graphs.alert_types(user) for user in alerted_users}
+        exclusions = candidate_exclusions(graphs, state["profile"])
         for entry in state["ranked"]:
-            flags = flags_by_user.get(entry["user_id"], ())
-            reason = None
-            if "asymmetric_mirroring" in flags:
-                reason = "Flagged for asymmetric mirroring"
-            elif vulnerable and "velocity_quarantine" in flags:
-                reason = "Velocity quarantine (protecting high-vulnerability profile)"
+            reason = exclusions.get(entry["user_id"])
             if reason:
                 excluded.append(dict(user_id=entry["user_id"], name=entry["name"],
                                      reason=reason))

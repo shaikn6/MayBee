@@ -1,13 +1,13 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import create_app
 from app.services.graphify import MIN_REPLIES, detect_mirroring, mirroring_alerts, turn_features
 
 
-@pytest.fixture(scope="module")
-def seeded():
-    with TestClient(app) as client:
+@pytest.fixture
+def seeded(data_dir):
+    with TestClient(create_app()) as client:
         yield client
 
 
@@ -15,9 +15,9 @@ def test_seeded_alerts_and_exclusions(seeded):
     users = seeded.get("/api/users").json()
     assert len(users) == 5
     assert {user["user_id"] for user in users if user["flagged"]} == {"u_mira"}
-    assert {alert.target_id for alert in app.state.graphs.alerts} == {"u_ada", "u_dev"}
+    assert {alert.target_id for alert in seeded.app.state.graphs.alerts} == {"u_ada", "u_dev"}
     for user in users:
-        partners = {target for sender, target in app.state.graphs.replies
+        partners = {target for sender, target in seeded.app.state.graphs.replies
                     if sender == user["user_id"]}
         assert len(partners) >= 2
         if user["user_id"] != "u_mira":
@@ -36,13 +36,13 @@ def alerts_for(replies):
 
 
 def test_no_alert_with_short_history(seeded):
-    replies = app.state.graphs.replies
+    replies = seeded.app.state.graphs.replies
     assert alerts_for({key: pairs[:MIN_REPLIES - 1] for key, pairs in replies.items()}) == []
 
 
 @pytest.mark.parametrize("condition", ["chroma", "convergence", "cross_partner_variation"])
 def test_each_signal_is_required(seeded, condition):
-    replies = {key: list(value) for key, value in app.state.graphs.replies.items()}
+    replies = {key: list(value) for key, value in seeded.app.state.graphs.replies.items()}
     for key, pairs in list(replies.items()):
         if key[0] != "u_mira":
             continue
