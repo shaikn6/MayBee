@@ -1,10 +1,11 @@
 # maybee contract (backend <-> frontend)
 
 Ports: backend `127.0.0.1:8000`, frontend dev `5173` (Vite proxies `/api` and `/ws` to 8000).
-No network at run time: LLM defaults to a deterministic rule-based mock (`MAYBEE_LLM=mock`); `MAYBEE_LLM=mlx` is optional and must degrade to mock on any import or load error. Qdrant runs in memory (`QdrantClient(":memory:")`).
+No network at run time. `MAYBEE_ENCODER=auto` (default) uses the local classifier and logs a warning when it falls back to mock. `MAYBEE_ENCODER=classifier` requires the local head and embedding model. `MAYBEE_ENCODER=mock` selects the deterministic lexicon. `MAYBEE_ENCODER=mlx` uses a local MLX model and falls back to mock with a warning on error. Qdrant runs in memory (`QdrantClient(":memory:")`).
 
 ## Shared shapes (JSON)
 - `OKLCHColor`: `{l: 0.35-0.85, c: 0.02-0.32, h: 0-360, css: "oklch(0.62 0.18 145)", hex: "#rrggbb"}`. `hex` is the sRGB conversion (Cytoscape cannot read oklch).
+- With the classifier, mirroring comes from language style matching against the latest turn by another sender in the same session. It receives up to half the intent score mass. The five text intents split the remainder in proportion to their probabilities.
 - Hue map (deg): curiosity 210, empathy 145, vulnerability 320, deflection 45, dominance 15, mirroring 280.
 - `TokenAttribution`: `{token, start, end, intent, weight(0-1), color: OKLCHColor}`; start/end are character offsets into `text`.
 - `UtteranceTelemetry`: `{turn_id, session_id, sender_id, text, timestamp(ISO), intent_label, intent_scores{intent:float}, color: OKLCHColor, chroma_urgency, authenticity(0-1), tokens: TokenAttribution[], embedding_id}`.
@@ -20,17 +21,20 @@ No network at run time: LLM defaults to a deterministic rule-based mock (`MAYBEE
   - `Flagged for asymmetric mirroring` applies to every viewer and takes precedence if both safeguards apply.
   - `Velocity quarantine (protecting high-vulnerability profile)` applies when the viewer's mean vulnerability intent score across their history is at least 0.25.
 - `GET /api/users` -> `[{user_id, name, bio, color: OKLCHColor, flagged}]`.
-- `GET /api/health` -> `{status:"ok", llm:"mock|mlx"}`.
+- `GET /api/health` -> `{status:"ok", llm:"mock|mlx", encoder:"classifier|mock|mlx"}`.
 - `WS /ws/chat/{session_id}`: client sends the same JSON as the POST body, server replies with the same JSON as the POST response.
-- `Alert`: `{type:"asymmetric_mirroring" | "velocity_quarantine", user_id, target_id, severity(0-1), detail}`. The velocity target is the recent partner with the deepest interaction edge.
+- `Alert`: `{type:"asymmetric_mirroring" | "velocity_quarantine", user_id, target_id, severity(0-1), detail, evidence?: string|null}`. Evidence summarizes the reply and distinct partner counts. The velocity target is the recent partner with the deepest interaction edge.
 
 ## Seed (on startup, in memory)
 5 personas: `u_ada` (curious, warm), `u_ben` (analytical, deflective), `u_cleo` (vulnerable, empathic), `u_dev` (dominant, direct), `u_mira` (manipulative mirror: copies each partner's style and chroma fast, with high cross-partner variance). Each has a short synthetic chat history with at least two partners so the detector has data. `u_mira` must be flagged and excluded from every other user's matches; the others must not be flagged.
 
 ## Detector
-Asymmetric mirroring for user A toward B flags when A's per-turn style distance to B's previous turn shrinks fast (convergence slope), A's chroma tracks B's chroma (high correlation), and A's style vector variance across partners is high (A behaves differently with each partner). Thresholds are module constants, documented, and covered by tests.
+The graph stores each turn's sender, reply partner (if any), timestamp, function-word category rates, and OKLCH chroma. Alert severity is the detector score from 0 to 1. An alert requires both the score threshold and minimum evidence.
 
-Velocity quarantine uses network degree, at least four distinct reply partners, and mean OKLCH chroma of at least 0.20 over up to eight turns in the five minutes ending at the user's newest turn.
+- Asymmetric mirroring scores a directed pair using the weakest of three signals: falling style distance to the partner's previous turns, chroma correlation, and variation in the sender's style across partners. The sender's style must also move more than the partner's. The minimum evidence is four replies to that partner and two distinct partners overall.
+- Velocity quarantine scores mean chroma divided by maximum chroma over up to eight turns in the five minutes ending at the sender's newest turn. It requires replies to at least four distinct partners in that window.
+
+Named thresholds in `backend/app/services/graphify.py` were selected on calibration seeds. [The detector report](backend/ml/reports/detectors.md) documents held-out synthetic results, including the false-positive rate for organic convergence.
 
 ## Tests (pytest, `backend/tests/`)
 OKLCH mapping (hue per intent, ranges clamped, css/hex valid), LSM calculation (identical style -> ~1, disjoint -> low, symmetric, bounded), mirroring detector (flags `u_mira`, does not flag the other four, no flag on short history).

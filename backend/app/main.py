@@ -73,7 +73,8 @@ def users():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "llm": app.state.encoder.backend}
+    encoder = app.state.encoder.backend
+    return {"status": "ok", "llm": "mlx" if encoder == "mlx" else "mock", "encoder": encoder}
 
 
 @app.websocket("/ws/chat/{session_id}")

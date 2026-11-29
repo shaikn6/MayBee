@@ -12,7 +12,7 @@ Local-first prototype of a conversational co-pilot (**maybe**) and a graph- and 
 ./start.sh
 ```
 
-Opens the UI at http://localhost:5173 (API on :8000). The first run creates the Python venv and installs npm packages. No model weights are needed: the encoder defaults to a deterministic mock. Set `MAYBEE_LLM=mlx` to try an MLX model (falls back to the mock on any error).
+Opens the UI at http://127.0.0.1:5173 (API on :8000). The first run creates the Python venv and installs npm packages. The encoder uses the classifier when its local head and embedding model are available and logs a warning when it falls back to mock. Set `MAYBEE_ENCODER=mock` to select mock explicitly or `MAYBEE_ENCODER=mlx` to use a local model with the optional MLX requirements.
 
 ## Test
 

@@ -1,0 +1,204 @@
+{
+ "predictor": "classifier",
+ "generated": "2026-11-29T08:05:19+00:00",
+ "n_eval": 400,
+ "vs_gpt": {
+  "n": 400,
+  "accuracy": 0.5725,
+  "macro_f1": 0.5276,
+  "per_class_f1": {
+   "curiosity": 0.606,
+   "empathy": 0.73,
+   "vulnerability": 0.407,
+   "deflection": 0.24,
+   "dominance": 0.621,
+   "other": 0.562
+  },
+  "confusion": [
+   [
+    20,
+    1,
+    1,
+    2,
+    1,
+    3
+   ],
+   [
+    3,
+    58,
+    2,
+    2,
+    4,
+    10
+   ],
+   [
+    1,
+    2,
+    12,
+    2,
+    2,
+    5
+   ],
+   [
+    2,
+    0,
+    1,
+    9,
+    4,
+    9
+   ],
+   [
+    5,
+    8,
+    3,
+    22,
+    64,
+    13
+   ],
+   [
+    7,
+    11,
+    16,
+    13,
+    16,
+    66
+   ]
+  ]
+ },
+ "vs_claude": {
+  "n": 400,
+  "accuracy": 0.5175,
+  "macro_f1": 0.4656,
+  "per_class_f1": {
+   "curiosity": 0.576,
+   "empathy": 0.716,
+   "vulnerability": 0.333,
+   "deflection": 0.127,
+   "dominance": 0.51,
+   "other": 0.531
+  },
+  "confusion": [
+   [
+    17,
+    0,
+    0,
+    0,
+    2,
+    2
+   ],
+   [
+    2,
+    48,
+    1,
+    0,
+    2,
+    1
+   ],
+   [
+    0,
+    1,
+    8,
+    1,
+    1,
+    2
+   ],
+   [
+    2,
+    0,
+    1,
+    4,
+    1,
+    5
+   ],
+   [
+    2,
+    4,
+    1,
+    13,
+    40,
+    6
+   ],
+   [
+    15,
+    27,
+    24,
+    32,
+    45,
+    90
+   ]
+  ]
+ },
+ "vs_agreed": {
+  "n": 280,
+  "accuracy": 0.6179,
+  "macro_f1": 0.5347,
+  "per_class_f1": {
+   "curiosity": 0.694,
+   "empathy": 0.8,
+   "vulnerability": 0.333,
+   "deflection": 0.108,
+   "dominance": 0.645,
+   "other": 0.628
+  },
+  "confusion": [
+   [
+    17,
+    0,
+    0,
+    0,
+    1,
+    2
+   ],
+   [
+    2,
+    44,
+    1,
+    0,
+    2,
+    1
+   ],
+   [
+    0,
+    1,
+    6,
+    1,
+    1,
+    2
+   ],
+   [
+    2,
+    0,
+    1,
+    2,
+    1,
+    5
+   ],
+   [
+    1,
+    4,
+    1,
+    11,
+    39,
+    5
+   ],
+   [
+    7,
+    11,
+    16,
+    12,
+    16,
+    65
+   ]
+  ]
+ },
+ "labels": [
+  "curiosity",
+  "empathy",
+  "vulnerability",
+  "deflection",
+  "dominance",
+  "other"
+ ],
+ "annotator_kappa": 0.5893,
+ "annotator_raw_agreement": 0.7
+}

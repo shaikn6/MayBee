@@ -1,0 +1,17 @@
+{
+  "embedding_model": "BAAI/bge-base-en-v1.5+BAAI/bge-small-en-v1.5",
+  "C": 3.0,
+  "class_weight": "balanced",
+  "abstain_threshold": 0.35,
+  "n_train": 3600,
+  "class_counts": {
+    "dominance": 909,
+    "other": 1122,
+    "curiosity": 258,
+    "empathy": 694,
+    "vulnerability": 258,
+    "deflection": 359
+  },
+  "temperature": 1.0,
+  "generated": "2026-11-29T07:45:55+00:00"
+}

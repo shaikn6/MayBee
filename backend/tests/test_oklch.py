@@ -14,8 +14,7 @@ from app.services.chromatic_encoder import ChromaticEncoder, make_color, oklch_t
     ("Decide", "dominance", 15),
     ("Exactly", "mirroring", 280),
 ])
-def test_intent_color_and_offsets(text, intent, hue, monkeypatch):
-    monkeypatch.setenv("MAYBEE_LLM", "mock")
+def test_intent_color_and_offsets(text, intent, hue):
     message = f"🙂 {text}!"
     turn = ChromaticEncoder().encode("session", "sender", message, datetime.now(UTC), 0.6)
     assert (turn.intent_label, turn.color.h) == (intent, hue)

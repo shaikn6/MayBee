@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.services.graphify import MIN_REPLIES, detect_mirroring
+from app.services.graphify import MIN_REPLIES, detect_mirroring, mirroring_alerts, turn_features
 
 
 @pytest.fixture(scope="module")
@@ -26,9 +26,18 @@ def test_seeded_alerts_and_exclusions(seeded):
             assert all(item["user_id"] != "u_mira" for item in result["matches"])
 
 
+def alerts_for(replies):
+    predecessors, turns = [], []
+    for pairs in replies.values():
+        for previous, reply in pairs:
+            predecessors.append(turn_features(previous, None))
+            turns.append(turn_features(reply, previous.sender_id))
+    return mirroring_alerts(detect_mirroring(turns, predecessors))
+
+
 def test_no_alert_with_short_history(seeded):
     replies = app.state.graphs.replies
-    assert detect_mirroring({key: pairs[:MIN_REPLIES - 1] for key, pairs in replies.items()}) == []
+    assert alerts_for({key: pairs[:MIN_REPLIES - 1] for key, pairs in replies.items()}) == []
 
 
 @pytest.mark.parametrize("condition", ["chroma", "convergence", "cross_partner_variation"])
@@ -43,4 +52,4 @@ def test_each_signal_is_required(seeded, condition):
             replies[key] = [(p, r.model_copy(update={"text": pairs[0][1].text})) for p, r in pairs]
         elif key[1] == "u_dev":
             del replies[key]
-    assert detect_mirroring(replies) == []
+    assert alerts_for(replies) == []

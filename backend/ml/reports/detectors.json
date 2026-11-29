@@ -1,0 +1,346 @@
+{
+  "calibration_seeds": [
+    0,
+    95
+  ],
+  "held_out_seeds": [
+    10000,
+    10095
+  ],
+  "cases_per_family_per_split": 96,
+  "calibration_fpr_limit": 0.05,
+  "detectors": {
+    "mirroring": {
+      "objective": "recall under per-family 5% FPR cap",
+      "calibration": {
+        "precision": 0.9019607843137255,
+        "recall": 0.9583333333333334,
+        "f1": 0.9292929292929293,
+        "fpr_by_family": {
+          "organic_convergence": 0.041666666666666664,
+          "chameleon_register": 0.020833333333333332,
+          "stable_consistent": 0.03125,
+          "noisy_short": 0.0,
+          "high_chroma_volatile": 0.010416666666666666
+        },
+        "confusion_matrix": {
+          "tn": 470,
+          "fp": 10,
+          "fn": 4,
+          "tp": 92
+        }
+      },
+      "held_out": {
+        "old": {
+          "threshold": 0.5,
+          "precision": 1.0,
+          "recall": 0.125,
+          "f1": 0.2222222222222222,
+          "fpr_by_family": {
+            "organic_convergence": 0.0,
+            "chameleon_register": 0.0,
+            "stable_consistent": 0.0,
+            "noisy_short": 0.0,
+            "high_chroma_volatile": 0.0
+          },
+          "confusion_matrix": {
+            "tn": 480,
+            "fp": 0,
+            "fn": 84,
+            "tp": 12
+          },
+          "roc_auc": 0.9867621527777778,
+          "difficulty_sweep": {
+            "0.0": {
+              "precision": 1.0,
+              "recall": 0.1875,
+              "f1": 0.3157894736842105,
+              "fpr_by_family": {
+                "organic_convergence": 0.0,
+                "chameleon_register": 0.0,
+                "stable_consistent": 0.0,
+                "noisy_short": 0.0,
+                "high_chroma_volatile": 0.0
+              },
+              "confusion_matrix": {
+                "tn": 160,
+                "fp": 0,
+                "fn": 26,
+                "tp": 6
+              }
+            },
+            "0.5": {
+              "precision": 1.0,
+              "recall": 0.09375,
+              "f1": 0.17142857142857143,
+              "fpr_by_family": {
+                "organic_convergence": 0.0,
+                "chameleon_register": 0.0,
+                "stable_consistent": 0.0,
+                "noisy_short": 0.0,
+                "high_chroma_volatile": 0.0
+              },
+              "confusion_matrix": {
+                "tn": 160,
+                "fp": 0,
+                "fn": 29,
+                "tp": 3
+              }
+            },
+            "1.0": {
+              "precision": 1.0,
+              "recall": 0.09375,
+              "f1": 0.17142857142857143,
+              "fpr_by_family": {
+                "organic_convergence": 0.0,
+                "chameleon_register": 0.0,
+                "stable_consistent": 0.0,
+                "noisy_short": 0.0,
+                "high_chroma_volatile": 0.0
+              },
+              "confusion_matrix": {
+                "tn": 160,
+                "fp": 0,
+                "fn": 29,
+                "tp": 3
+              }
+            }
+          }
+        },
+        "calibrated": {
+          "threshold": 0.19369948309379842,
+          "precision": 0.8476190476190476,
+          "recall": 0.9270833333333334,
+          "f1": 0.8855721393034826,
+          "fpr_by_family": {
+            "organic_convergence": 0.08333333333333333,
+            "chameleon_register": 0.03125,
+            "stable_consistent": 0.041666666666666664,
+            "noisy_short": 0.0,
+            "high_chroma_volatile": 0.010416666666666666
+          },
+          "confusion_matrix": {
+            "tn": 464,
+            "fp": 16,
+            "fn": 7,
+            "tp": 89
+          },
+          "roc_auc": 0.9867621527777778,
+          "difficulty_sweep": {
+            "0.0": {
+              "precision": 1.0,
+              "recall": 0.96875,
+              "f1": 0.9841269841269841,
+              "fpr_by_family": {
+                "organic_convergence": 0.0,
+                "chameleon_register": 0.0,
+                "stable_consistent": 0.0,
+                "noisy_short": 0.0,
+                "high_chroma_volatile": 0.0
+              },
+              "confusion_matrix": {
+                "tn": 160,
+                "fp": 0,
+                "fn": 1,
+                "tp": 31
+              }
+            },
+            "0.5": {
+              "precision": 0.7948717948717948,
+              "recall": 0.96875,
+              "f1": 0.8732394366197183,
+              "fpr_by_family": {
+                "organic_convergence": 0.125,
+                "chameleon_register": 0.0625,
+                "stable_consistent": 0.0625,
+                "noisy_short": 0.0,
+                "high_chroma_volatile": 0.0
+              },
+              "confusion_matrix": {
+                "tn": 152,
+                "fp": 8,
+                "fn": 1,
+                "tp": 31
+              }
+            },
+            "1.0": {
+              "precision": 0.7714285714285715,
+              "recall": 0.84375,
+              "f1": 0.8059701492537313,
+              "fpr_by_family": {
+                "organic_convergence": 0.125,
+                "chameleon_register": 0.03125,
+                "stable_consistent": 0.0625,
+                "noisy_short": 0.0,
+                "high_chroma_volatile": 0.03125
+              },
+              "confusion_matrix": {
+                "tn": 152,
+                "fp": 8,
+                "fn": 5,
+                "tp": 27
+              }
+            }
+          }
+        }
+      }
+    },
+    "velocity": {
+      "objective": "recall under per-family 5% FPR cap",
+      "calibration": {
+        "precision": 0.9696969696969697,
+        "recall": 1.0,
+        "f1": 0.9846153846153847,
+        "fpr_by_family": {
+          "popular_calm": 0.03125,
+          "one_intense_partner": 0.0,
+          "slow_churn": 0.0
+        },
+        "confusion_matrix": {
+          "tn": 285,
+          "fp": 3,
+          "fn": 0,
+          "tp": 96
+        }
+      },
+      "held_out": {
+        "old": {
+          "threshold": 0.625,
+          "precision": 1.0,
+          "recall": 0.8229166666666666,
+          "f1": 0.9028571428571428,
+          "fpr_by_family": {
+            "popular_calm": 0.0,
+            "one_intense_partner": 0.0,
+            "slow_churn": 0.0
+          },
+          "confusion_matrix": {
+            "tn": 288,
+            "fp": 0,
+            "fn": 17,
+            "tp": 79
+          },
+          "roc_auc": 0.6664134837962963,
+          "difficulty_sweep": {
+            "0.0": {
+              "precision": 1.0,
+              "recall": 0.65625,
+              "f1": 0.7924528301886793,
+              "fpr_by_family": {
+                "popular_calm": 0.0,
+                "one_intense_partner": 0.0,
+                "slow_churn": 0.0
+              },
+              "confusion_matrix": {
+                "tn": 96,
+                "fp": 0,
+                "fn": 11,
+                "tp": 21
+              }
+            },
+            "0.5": {
+              "precision": 1.0,
+              "recall": 0.90625,
+              "f1": 0.9508196721311475,
+              "fpr_by_family": {
+                "popular_calm": 0.0,
+                "one_intense_partner": 0.0,
+                "slow_churn": 0.0
+              },
+              "confusion_matrix": {
+                "tn": 96,
+                "fp": 0,
+                "fn": 3,
+                "tp": 29
+              }
+            },
+            "1.0": {
+              "precision": 1.0,
+              "recall": 0.90625,
+              "f1": 0.9508196721311475,
+              "fpr_by_family": {
+                "popular_calm": 0.0,
+                "one_intense_partner": 0.0,
+                "slow_churn": 0.0
+              },
+              "confusion_matrix": {
+                "tn": 96,
+                "fp": 0,
+                "fn": 3,
+                "tp": 29
+              }
+            }
+          }
+        },
+        "calibrated": {
+          "threshold": 0.5200257824746998,
+          "precision": 0.9696969696969697,
+          "recall": 1.0,
+          "f1": 0.9846153846153847,
+          "fpr_by_family": {
+            "popular_calm": 0.03125,
+            "one_intense_partner": 0.0,
+            "slow_churn": 0.0
+          },
+          "confusion_matrix": {
+            "tn": 285,
+            "fp": 3,
+            "fn": 0,
+            "tp": 96
+          },
+          "roc_auc": 0.6664134837962963,
+          "difficulty_sweep": {
+            "0.0": {
+              "precision": 0.9696969696969697,
+              "recall": 1.0,
+              "f1": 0.9846153846153847,
+              "fpr_by_family": {
+                "popular_calm": 0.03125,
+                "one_intense_partner": 0.0,
+                "slow_churn": 0.0
+              },
+              "confusion_matrix": {
+                "tn": 95,
+                "fp": 1,
+                "fn": 0,
+                "tp": 32
+              }
+            },
+            "0.5": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "fpr_by_family": {
+                "popular_calm": 0.0,
+                "one_intense_partner": 0.0,
+                "slow_churn": 0.0
+              },
+              "confusion_matrix": {
+                "tn": 96,
+                "fp": 0,
+                "fn": 0,
+                "tp": 32
+              }
+            },
+            "1.0": {
+              "precision": 0.9411764705882353,
+              "recall": 1.0,
+              "f1": 0.9696969696969697,
+              "fpr_by_family": {
+                "popular_calm": 0.0625,
+                "one_intense_partner": 0.0,
+                "slow_churn": 0.0
+              },
+              "confusion_matrix": {
+                "tn": 94,
+                "fp": 2,
+                "fn": 0,
+                "tp": 32
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

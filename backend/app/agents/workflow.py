@@ -4,12 +4,15 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from app.schemas import ChatMessage, Subtext, UtteranceTelemetry
+from app.services.graphify import language_style_matching
 from app.services.structural import structural_similarity
 
 PSYCHO_WEIGHT = 0.63
 NETWORK_WEIGHT = 0.27
 STRUCTURAL_WEIGHT = 0.10
 VULNERABILITY_THRESHOLD = 0.25
+LSM_FLOOR = 0.8
+MIRROR_MASS_CAP = 0.5
 
 SUBTEXT_DESCRIPTIONS = {
     "curiosity": "The wording suggests interest in learning more.",
@@ -48,8 +51,15 @@ def build_workflows(encoder, graphs, vectors):
     def chromatic_encode(state):
         message = state["message"]
         authenticity = graphs.authenticity(message.sender_id, message.text)
+        previous = next((turn for turn in reversed(graphs.sessions.get(message.session_id, ()))
+                         if turn.sender_id != message.sender_id), None)
+        mirror_score = 0.0
+        if previous is not None:
+            lsm = language_style_matching(previous.text, message.text)
+            mirror_score = min(1.0, max(0.0, (lsm - LSM_FLOOR) / (1 - LSM_FLOOR))) * MIRROR_MASS_CAP
         return {"telemetry": encoder.encode(message.session_id, message.sender_id,
-                                            message.text, state["timestamp"], authenticity)}
+                                            message.text, state["timestamp"], authenticity,
+                                            mirror_score=mirror_score)}
 
     def update_conversation_graph(state):
         turn = state["telemetry"]

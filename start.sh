@@ -13,5 +13,5 @@ fi
 backend/.venv/bin/python -m uvicorn app.main:app --app-dir backend --port 8000 &
 BACK=$!
 trap 'kill $BACK 2>/dev/null' EXIT INT TERM
-echo "maybee: http://localhost:5173  (API http://localhost:8000/api/health)"
+echo "maybee: http://127.0.0.1:5173  (API http://127.0.0.1:8000/api/health)"
 cd frontend && npm run dev -- --host 127.0.0.1

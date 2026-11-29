@@ -7,3 +7,9 @@ dist/
 .env
 .DS_Store
 HANDOFF.md
+
+.models/
+backend/ml/data/*_unlabeled.jsonl
+backend/ml/data/_*part_*
+backend/ml/data/train_labeled.jsonl
+backend/ml/data/train_gpt_?.jsonl

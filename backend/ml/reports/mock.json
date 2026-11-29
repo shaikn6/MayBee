@@ -1,0 +1,204 @@
+{
+ "predictor": "mock",
+ "generated": "2026-11-29T07:08:03+00:00",
+ "labels": [
+  "curiosity",
+  "empathy",
+  "vulnerability",
+  "deflection",
+  "dominance",
+  "other"
+ ],
+ "n_eval": 400,
+ "annotator_kappa": 0.5893,
+ "annotator_raw_agreement": 0.7,
+ "vs_gpt": {
+  "n": 400,
+  "accuracy": 0.085,
+  "macro_f1": 0.0547,
+  "per_class_f1": {
+   "curiosity": 0.14,
+   "empathy": 0.066,
+   "vulnerability": 0.0,
+   "deflection": 0.074,
+   "dominance": 0.048,
+   "other": 0.0
+  },
+  "confusion": [
+   [
+    27,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    71,
+    3,
+    1,
+    0,
+    4,
+    0
+   ],
+   [
+    22,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    21,
+    2,
+    0,
+    1,
+    1,
+    0
+   ],
+   [
+    105,
+    2,
+    1,
+    0,
+    3,
+    0
+   ],
+   [
+    112,
+    4,
+    4,
+    1,
+    2,
+    0
+   ]
+  ]
+ },
+ "vs_claude": {
+  "n": 400,
+  "accuracy": 0.0625,
+  "macro_f1": 0.0408,
+  "per_class_f1": {
+   "curiosity": 0.106,
+   "empathy": 0.061,
+   "vulnerability": 0.0,
+   "deflection": 0.0,
+   "dominance": 0.079,
+   "other": 0.0
+  },
+  "confusion": [
+   [
+    20,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    48,
+    2,
+    0,
+    0,
+    4,
+    0
+   ],
+   [
+    12,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    11,
+    2,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    60,
+    1,
+    0,
+    0,
+    3,
+    0
+   ],
+   [
+    207,
+    6,
+    6,
+    2,
+    3,
+    0
+   ]
+  ]
+ },
+ "vs_agreed": {
+  "n": 280,
+  "accuracy": 0.0857,
+  "macro_f1": 0.0491,
+  "per_class_f1": {
+   "curiosity": 0.142,
+   "empathy": 0.067,
+   "vulnerability": 0.0,
+   "deflection": 0.0,
+   "dominance": 0.086,
+   "other": 0.0
+  },
+  "confusion": [
+   [
+    19,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    44,
+    2,
+    0,
+    0,
+    4,
+    0
+   ],
+   [
+    10,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    9,
+    2,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    55,
+    1,
+    0,
+    0,
+    3,
+    0
+   ],
+   [
+    110,
+    4,
+    4,
+    1,
+    2,
+    0
+   ]
+  ]
+ }
+}

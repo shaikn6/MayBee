@@ -58,10 +58,11 @@ class Alert(BaseModel):
     target_id: str
     severity: float = Field(ge=0, le=1)
     detail: str
+    evidence: str | None = None
 
 
 class ChatMessage(BaseModel):
     session_id: str = Field(min_length=1)
     sender_id: str = Field(min_length=1)
-    text: str = Field(min_length=1)
+    text: str = Field(min_length=1, max_length=2000)
     timestamp: datetime | None = None

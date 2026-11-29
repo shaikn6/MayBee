@@ -7,6 +7,7 @@ import os
 import re
 from datetime import datetime
 from typing import TYPE_CHECKING
+from unicodedata import category
 from uuid import uuid4
 
 if TYPE_CHECKING:
@@ -55,9 +56,21 @@ def make_color(intent: str, urgency: float, authenticity: float) -> OKLCHColor:
 
 
 class ChromaticEncoder:
-    def __init__(self):
+    def __init__(self, mode: str | None = None):
+        mode = mode or os.getenv("MAYBEE_ENCODER", "auto")
         self.backend = "mock"
-        if os.getenv("MAYBEE_LLM") == "mlx":
+        logger = logging.getLogger(__name__)
+        if mode in ("auto", "classifier"):
+            try:
+                from app.services.intent_classifier import IntentClassifier
+
+                self.classifier = IntentClassifier.load()
+                self.backend = "classifier"
+            except Exception:
+                if mode == "classifier":
+                    raise
+                logger.warning("Intent classifier unavailable. Using mock encoder.", exc_info=True)
+        elif mode == "mlx":
             try:
                 from mlx_lm import generate, load
 
@@ -69,12 +82,11 @@ class ChromaticEncoder:
                 self.generate = generate
                 self.backend = "mlx"
             except Exception:
-                logging.getLogger(__name__).warning("Could not initialize MLX. Using mock backend.", exc_info=True)
+                logger.warning("Could not initialize MLX. Using mock encoder.", exc_info=True)
+        elif mode != "mock":
+            raise ValueError(f"Invalid MAYBEE_ENCODER: {mode}")
 
-    def encode(self, session_id: str, sender_id: str, text: str,
-               timestamp: datetime, authenticity: float) -> UtteranceTelemetry:
-        from app.schemas import TokenAttribution, UtteranceTelemetry
-
+    def _mock_scores(self, text):
         scores = dict.fromkeys(HUES, 1)
         scores["curiosity"] += text.count("?")
         hits = []
@@ -82,30 +94,69 @@ class ChromaticEncoder:
             for intent, lexicon in LEXICON.items():
                 if word.group().lower() in lexicon:
                     scores[intent] += 2
-                    hits.append((word, intent))
-        if self.backend == "mlx":
-            try:
-                prompt = f"Classify the message. Return one JSON string from {list(HUES)}. Message: {text}"
-                intent = json.loads(self.generate(self.model, self.tokenizer,
-                                                  prompt=prompt, max_tokens=16, verbose=False))
-                scores[intent] += sum(scores.values())
-            except Exception:
-                self.backend = "mock"
-        intent = max(scores, key=scores.__getitem__)
+                    hits.append((word.start(), word.end(), word.group(), intent, 1.0))
         total = sum(scores.values())
         urgency = min(1.0, 0.10 + 0.17 * (text.count("!") + text.count("?"))
                       + 0.08 * len(hits))
+        return {key: value / total for key, value in scores.items()}, urgency, hits
+
+    def _classifier_scores(self, text, mirror_score):
+        original = self.classifier.predict_proba([text])[0]
+        label, abstained = self.classifier.decide(original)
+        probabilities = dict(zip(self.classifier.classes, original))
+        other = float(probabilities.pop("other"))
+        mirror = min(1.0, max(0.0, mirror_score))
+        # Redistribute other proportionally so the text intents share the non-mirroring mass.
+        total = sum(probabilities.values())
+        scores = {key: (1 - mirror) * float(probabilities[key] / total)
+                  for key in HUES if key != "mirroring"}
+        scores["mirroring"] = mirror
+        if label == "other" or abstained:
+            intent = max(probabilities, key=probabilities.__getitem__)
+            return scores, 0.0, [], intent
+
+        punctuation = sum(category(char).startswith("P") for char in text)
+        uppercase_ratio = sum(char.isupper() for char in text) / max(1, sum(char.isalpha() for char in text))
+        urgency = min(1.0, max(0.0, 0.10 + 0.10 * punctuation + 0.45 * (1 - other)
+                              + 0.10 * uppercase_ratio))
+        intent = max(scores, key=scores.__getitem__)
+        hits = [(start, end, word, intent, weight)
+                for start, end, word, weight in self.classifier.attribute(text, probabilities=original)]
+        return scores, urgency, hits, intent
+
+    def _mlx_scores(self, text):
+        try:
+            prompt = f"Classify the message. Return one JSON string from {list(HUES)}. Message: {text}"
+            intent = json.loads(self.generate(self.model, self.tokenizer,
+                                              prompt=prompt, max_tokens=16, verbose=False))
+            if intent not in HUES:
+                raise ValueError("Unknown MLX intent")
+        except Exception:
+            logging.getLogger(__name__).warning("MLX prediction failed. Using mock encoder.", exc_info=True)
+            self.backend = "mock"
+            return self._mock_scores(text)
+        urgency = min(1.0, 0.10 + 0.17 * (text.count("!") + text.count("?")))
+        return {key: float(key == intent) for key in HUES}, urgency, []
+
+    def encode(self, session_id: str, sender_id: str, text: str,
+               timestamp: datetime, authenticity: float, mirror_score: float = 0.0) -> UtteranceTelemetry:
+        from app.schemas import TokenAttribution, UtteranceTelemetry
+
+        if self.backend == "classifier":
+            scores, urgency, hits, intent = self._classifier_scores(text, mirror_score)
+        else:
+            score_text = self._mlx_scores if self.backend == "mlx" else self._mock_scores
+            scores, urgency, hits = score_text(text)
+            intent = max(scores, key=scores.__getitem__)
         turn_id = str(uuid4())
         return UtteranceTelemetry(
             turn_id=turn_id, embedding_id=turn_id, session_id=session_id, sender_id=sender_id,
-            timestamp=timestamp, text=text, intent_label=intent,
-            intent_scores={key: value / total for key, value in scores.items()},
+            timestamp=timestamp, text=text, intent_label=intent, intent_scores=scores,
             chroma_urgency=urgency, authenticity=authenticity,
             color=make_color(intent, urgency, authenticity),
             tokens=[
-                TokenAttribution(token=word.group(), start=word.start(), end=word.end(),
-                                 intent=label, weight=1,
+                TokenAttribution(token=word, start=start, end=end, intent=label, weight=weight,
                                  color=make_color(label, urgency, authenticity))
-                for word, label in hits
+                for start, end, word, label, weight in hits
             ],
         )
