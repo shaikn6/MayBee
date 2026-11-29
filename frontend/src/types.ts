@@ -49,11 +49,16 @@ export interface CytoElements {
 }
 
 export interface Alert {
-  type: 'asymmetric_mirroring'
+  type: 'asymmetric_mirroring' | 'velocity_quarantine'
   user_id: string
   target_id: string
   severity: number
   detail: string
+}
+
+export const ALERT_LABELS: Record<Alert['type'], string> = {
+  asymmetric_mirroring: 'Asymmetric mirroring',
+  velocity_quarantine: 'Velocity quarantine',
 }
 
 export type GraphView = 'conversation' | 'network'
@@ -62,6 +67,7 @@ export interface GraphResponse {
   view: GraphView
   elements: CytoElements
   alerts: Alert[]
+  symmetry?: number
 }
 
 export interface User {

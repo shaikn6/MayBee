@@ -4,6 +4,12 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from app.schemas import ChatMessage, Subtext, UtteranceTelemetry
+from app.services.structural import structural_similarity
+
+PSYCHO_WEIGHT = 0.63
+NETWORK_WEIGHT = 0.27
+STRUCTURAL_WEIGHT = 0.10
+VULNERABILITY_THRESHOLD = 0.25
 
 SUBTEXT_DESCRIPTIONS = {
     "curiosity": "The wording suggests interest in learning more.",
@@ -25,6 +31,7 @@ class ChatState(TypedDict, total=False):
 
 class MatchState(TypedDict, total=False):
     user_id: str
+    profile: dict[str, float]
     candidates: list
     ranked: list
     result: dict
@@ -52,7 +59,9 @@ def build_workflows(encoder, graphs, vectors):
 
     def analyze_subtext(state):
         turn = state["telemetry"]
-        warning = next((a.detail for a in graphs.alerts if a.user_id == turn.sender_id), None)
+        warning = None
+        if "asymmetric_mirroring" in graphs.alert_types(turn.sender_id):
+            warning = graphs.mirroring_warning(turn.sender_id)
         return {"subtext": Subtext(
             breakdown=SUBTEXT_DESCRIPTIONS[turn.intent_label],
             suggested_replies=("Can you tell me more?", "What would help right now?",
@@ -63,26 +72,40 @@ def build_workflows(encoder, graphs, vectors):
     def complementary_search(state):
         user = state["user_id"]
         scores = graphs.intent_profile(user)
-        return {"candidates": [(other, score) for other, score in vectors.complementary(scores)
+        return {"profile": scores,
+                "candidates": [(other, score) for other, score in vectors.complementary(scores)
                                if other != user]}
 
     def structural_compatibility(state):
         user = state["user_id"]
+        embeddings = graphs.structural_embeddings()
         ranked = []
         for other, score in state["candidates"]:
             structure = graphs.compatibility(user, other)
+            similarity = structural_similarity(embeddings, user, other)
             ranked.append(dict(user_id=other, name=graphs.network.nodes[other]["name"],
-                               score=round(0.7 * score + 0.3 * structure, 4),
+                               score=round(PSYCHO_WEIGHT * score + NETWORK_WEIGHT * structure
+                                           + STRUCTURAL_WEIGHT * similarity, 4),
                                reasons=["Complementary communication profile",
-                                        f"Network compatibility {structure:.0%}"]))
+                                        f"Network compatibility {structure:.0%}",
+                                        f"Structural similarity {similarity:.0%}"]))
         return {"ranked": sorted(ranked, key=lambda entry: -entry["score"])}
 
     def filter_flagged(state):
         matches, excluded = [], []
+        vulnerable = state["profile"]["vulnerability"] >= VULNERABILITY_THRESHOLD
+        alerted_users = {alert.user_id for alert in graphs.alerts}
+        flags_by_user = {user: graphs.alert_types(user) for user in alerted_users}
         for entry in state["ranked"]:
-            if graphs.flagged(entry["user_id"]):
+            flags = flags_by_user.get(entry["user_id"], ())
+            reason = None
+            if "asymmetric_mirroring" in flags:
+                reason = "Flagged for asymmetric mirroring"
+            elif vulnerable and "velocity_quarantine" in flags:
+                reason = "Velocity quarantine (protecting high-vulnerability profile)"
+            if reason:
                 excluded.append(dict(user_id=entry["user_id"], name=entry["name"],
-                                     reason="Flagged for asymmetric mirroring"))
+                                     reason=reason))
             else:
                 matches.append(entry)
         return {"result": dict(user_id=state["user_id"], matches=matches, excluded=excluded,

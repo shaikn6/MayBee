@@ -1,6 +1,7 @@
 import cytoscape from 'cytoscape'
 import { useEffect, useRef, useState } from 'react'
 import { getGraph, getMatches } from '../api'
+import { ALERT_LABELS } from '../types'
 import type { CytoElements, GraphResponse, GraphView, MatchesResponse, User } from '../types'
 
 function Graph({ elements, view }: { elements: CytoElements; view: GraphView }) {
@@ -112,6 +113,7 @@ export function Topology({ sessionId, conversation, selected, users }: Props) {
       </div>
       <div className="graph-key">
         <span>{elements ? `${elements.nodes.length} nodes · ${elements.edges.length} links` : 'Topology'}</span>
+        {currentGraph?.symmetry !== undefined && <span>Symmetry {currentGraph.symmetry.toFixed(2)}</span>}
         <span><i /> Flagged user</span>
       </div>
       {graphError === view && <p role="alert" className="warning graph-section">Could not load graph data.</p>}
@@ -120,8 +122,9 @@ export function Topology({ sessionId, conversation, selected, users }: Props) {
         {alerts.length ? <ul className="results">
           {alerts.map(alert => (
             <li key={`${alert.type}:${alert.user_id}:${alert.target_id}`}>
-              <strong className="warning">{name(alert.user_id)} → {name(alert.target_id)}</strong>
+              <strong className="warning">{name(alert.user_id)}{alert.target_id && ` → ${name(alert.target_id)}`}</strong>
               <span className="result-score">{Math.round(alert.severity * 100)}% severity</span>
+              <p>{ALERT_LABELS[alert.type]}</p>
               <p>{alert.detail}</p>
             </li>
           ))}

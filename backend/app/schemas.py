@@ -4,9 +4,12 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+from app.services.chromatic_encoder import MAX_CHROMA, MIN_CHROMA
+
+
 class OKLCHColor(BaseModel):
     l: float = Field(ge=0.35, le=0.85)
-    c: float = Field(ge=0.02, le=0.32)
+    c: float = Field(ge=MIN_CHROMA, le=MAX_CHROMA)
     h: float = Field(ge=0, le=360)
     css: str
     hex: str
@@ -50,7 +53,7 @@ class Subtext(BaseModel):
 
 
 class Alert(BaseModel):
-    type: Literal["asymmetric_mirroring"] = "asymmetric_mirroring"
+    type: Literal["asymmetric_mirroring", "velocity_quarantine"] = "asymmetric_mirroring"
     user_id: str
     target_id: str
     severity: float = Field(ge=0, le=1)

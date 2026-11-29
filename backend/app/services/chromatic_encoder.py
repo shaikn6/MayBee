@@ -1,12 +1,19 @@
+from __future__ import annotations
+
 import json
 import logging
 import math
 import os
 import re
 from datetime import datetime
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from app.schemas import OKLCHColor, TokenAttribution, UtteranceTelemetry
+if TYPE_CHECKING:
+    from app.schemas import OKLCHColor, UtteranceTelemetry
+
+MIN_CHROMA = 0.02
+MAX_CHROMA = 0.32
 
 HUES = dict(curiosity=210, empathy=145, vulnerability=320,
             deflection=45, dominance=15, mirroring=280)
@@ -38,8 +45,10 @@ def oklch_to_hex(l: float, c: float, h: float) -> str:
 
 
 def make_color(intent: str, urgency: float, authenticity: float) -> OKLCHColor:
+    from app.schemas import OKLCHColor
+
     l = round(0.35 + 0.50 * min(1, max(0, authenticity)), 3)
-    c = round(0.02 + 0.30 * min(1, max(0, urgency)), 3)
+    c = round(MIN_CHROMA + (MAX_CHROMA - MIN_CHROMA) * min(1, max(0, urgency)), 3)
     h = HUES[intent]
     return OKLCHColor(l=l, c=c, h=h, css=f"oklch({l:g} {c:g} {h})",
                       hex=oklch_to_hex(l, c, h))
@@ -64,6 +73,8 @@ class ChromaticEncoder:
 
     def encode(self, session_id: str, sender_id: str, text: str,
                timestamp: datetime, authenticity: float) -> UtteranceTelemetry:
+        from app.schemas import TokenAttribution, UtteranceTelemetry
+
         scores = dict.fromkeys(HUES, 1)
         scores["curiosity"] += text.count("?")
         hits = []

@@ -5,7 +5,8 @@ import networkx as nx
 import numpy as np
 
 from app.schemas import Alert, GraphEdgeMetrics
-from app.services.chromatic_encoder import HUES, WORDS, make_color
+from app.services.chromatic_encoder import HUES, MAX_CHROMA, WORDS, make_color
+from app.services.structural import structural_embeddings
 from app.services.vectors import embedding
 
 COLD_START_AUTHENTICITY = 0.75
@@ -27,6 +28,12 @@ MAX_CONVERGENCE_SLOPE = -0.15  # Style distance lost per reply.
 MIN_CHROMA_CORRELATION = 0.90
 MIN_PARTNER_VARIATION = 0.30
 
+# Require a burst across four partners to distinguish churn from an intense exchange.
+VELOCITY_WINDOW_TURNS = 8
+VELOCITY_WINDOW_SECONDS = 300
+VELOCITY_MIN_PARTNERS = 4
+VELOCITY_MIN_CHROMA = 0.20
+
 
 @lru_cache
 def style_vector(text):
@@ -44,6 +51,18 @@ def language_style_matching(a, b):
         return 1.0
     scores = 1 - abs(first[observed] - second[observed]) / (first + second)[observed]
     return float(scores.mean())
+
+
+def conversation_symmetry(turns):
+    trajectories = defaultdict(list)
+    for turn in turns:
+        trajectories[turn.sender_id].append(turn.text)
+    if len(trajectories) != 2:
+        return 0.0
+    first, second = trajectories.values()
+    # Distinct texts with no function words provide no evidence of matching style.
+    return sum(language_style_matching(a, b) for a, b in zip(first, second)
+               if a == b or (style_vector(a) + style_vector(b)).any()) / max(len(first), len(second))
 
 
 @lru_cache
@@ -102,6 +121,31 @@ def detect_mirroring(replies):
     return alerts
 
 
+def detect_velocity(user, network, histories, conversation):
+    if user not in network:
+        return None
+    degree = network.degree[user]
+    if degree < VELOCITY_MIN_PARTNERS:
+        return None
+    recent = sorted(histories.get(user, []), key=lambda turn: turn.timestamp)[-VELOCITY_WINDOW_TURNS:]
+    if not recent:
+        return None
+    latest = recent[-1].timestamp
+    window = [turn for turn in recent
+              if (latest - turn.timestamp).total_seconds() <= VELOCITY_WINDOW_SECONDS]
+    chroma = sum(turn.color.c for turn in window) / len(window)
+    if chroma < VELOCITY_MIN_CHROMA:
+        return None
+    partners = {conversation.nodes[previous]["turn"].sender_id for turn in window
+                for previous in conversation.predecessors(turn.turn_id)}
+    partners.discard(user)
+    if len(partners) < VELOCITY_MIN_PARTNERS:
+        return None
+    strongest = min(partners, key=lambda partner: (-network[user][partner]["depth"], partner))
+    return Alert(type="velocity_quarantine", user_id=user, target_id=strongest,
+                 severity=min(1.0, (degree / (len(network) - 1) + chroma / MAX_CHROMA) / 2),
+                 detail=f"High mean chroma ({chroma:.2f}) across {len(partners)} recent partners.")
+
 class GraphRepository:
     def __init__(self):
         self.conversation = nx.DiGraph()
@@ -110,8 +154,13 @@ class GraphRepository:
         self.histories = defaultdict(list)
         self.replies = defaultdict(list)
         self.alerts = []
+        self._network_version = 0
+        self._embedding_version = -1
+        self._embeddings = {}
 
     def add_user(self, user_id, name, bio, color):
+        if user_id not in self.network:
+            self._network_version += 1
         self.network.add_node(user_id, name=name, bio=bio, color=color)
 
     def ensure_user(self, user_id, name=None, bio="", intent="curiosity", urgency=0):
@@ -149,6 +198,14 @@ class GraphRepository:
                 self._update_network(previous, turn)
         session.append(turn)
         self.histories[turn.sender_id].append(turn)
+        velocity = detect_velocity(turn.sender_id, self.network, self.histories, self.conversation)
+        for index, alert in enumerate(self.alerts):
+            if alert.type == "velocity_quarantine" and alert.user_id == turn.sender_id:
+                self.alerts[index:index + 1] = [velocity] if velocity is not None else []
+                break
+        else:
+            if velocity is not None:
+                self.alerts.append(velocity)
 
     def _update_network(self, previous, turn):
         user, target = turn.sender_id, previous.sender_id
@@ -166,10 +223,30 @@ class GraphRepository:
                                   reply_style_distance(p.text, r.text)
                                   for p, r in reverse
                               ])))
-        self.alerts = detect_mirroring(self.replies)
+
+        self._network_version += 1
+        self.alerts = detect_mirroring(self.replies) + [
+            alert for alert in self.alerts if alert.type == "velocity_quarantine"
+        ]
+
+    def alert_types(self, user_id: str) -> set[str]:
+        return {alert.type for alert in self.alerts if alert.user_id == user_id}
 
     def flagged(self, user_id):
-        return any(alert.user_id == user_id for alert in self.alerts)
+        return bool(self.alert_types(user_id))
+
+    def mirroring_warning(self, user_id):
+        return next(alert.detail for alert in self.alerts
+                    if alert.user_id == user_id and alert.type == "asymmetric_mirroring")
+
+    def structural_embeddings(self):
+        if self._embedding_version != self._network_version:
+            self._embeddings = structural_embeddings(self.network)
+            self._embedding_version = self._network_version
+        return self._embeddings
+
+    def symmetry(self, session_id):
+        return conversation_symmetry(self.sessions.get(session_id, []))
 
     def compatibility(self, user, candidate):
         edge = self.network.get_edge_data(user, candidate, default={})

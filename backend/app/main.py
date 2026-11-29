@@ -49,7 +49,10 @@ def analyze(message: ChatMessage):
 def graph(session_id: str, view: Literal["conversation", "network"] = "conversation"):
     with lock:
         graphs = app.state.graphs
-        return dict(view=view, elements=graphs.cytoscape(session_id, view), alerts=graphs.alerts)
+        result = dict(view=view, elements=graphs.cytoscape(session_id, view), alerts=graphs.alerts)
+        if view == "conversation":
+            result["symmetry"] = graphs.symmetry(session_id)
+        return result
 
 
 @app.get("/api/matches/{user_id}")
