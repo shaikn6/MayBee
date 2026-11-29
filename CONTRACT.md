@@ -1,17 +1,20 @@
 # maybee contract (backend <-> frontend)
 
 Ports: backend `127.0.0.1:8000`, frontend dev `5173` (Vite proxies `/api` and `/ws` to 8000).
-No network at run time. `MAYBEE_ENCODER=auto` (default) uses the local classifier and logs a warning when it falls back to mock. `MAYBEE_ENCODER=classifier` requires the local head and embedding model. `MAYBEE_ENCODER=mock` selects the deterministic lexicon. `MAYBEE_ENCODER=mlx` uses a local MLX model and falls back to mock with a warning on error. Qdrant runs in memory (`QdrantClient(":memory:")`).
+No network at run time. `MAYBEE_ENCODER=auto` (default) uses the local classifier and logs a warning when it falls back to mock. `MAYBEE_ENCODER=classifier` requires the local head and embedding model. `MAYBEE_ENCODER=mock` selects the deterministic lexicon. Qdrant runs in memory (`QdrantClient(":memory:")`).
+
+The subtext writer defaults to the offline template. On macOS, set `MAYBEE_SUBTEXT=mlx` and `MAYBEE_MLX_MODEL` to an existing local model directory to generate subtext and suggested replies. The API uses the template while MLX warms in the background. Failed requests after warm-up are logged and counted as fallbacks and use the template writer.
 
 ## Shared shapes (JSON)
 - `OKLCHColor`: `{l: 0.35-0.85, c: 0.02-0.32, h: 0-360, css: "oklch(0.62 0.18 145)", hex: "#rrggbb"}`. `hex` is the sRGB conversion (Cytoscape cannot read oklch).
 - With the classifier, mirroring comes from language style matching against the latest turn by another sender in the same session. It receives up to half the intent score mass. The five text intents split the remainder in proportion to their probabilities.
 - Hue map (deg): curiosity 210, empathy 145, vulnerability 320, deflection 45, dominance 15, mirroring 280.
 - `TokenAttribution`: `{token, start, end, intent, weight(0-1), color: OKLCHColor}`; start/end are character offsets into `text`.
-- `UtteranceTelemetry`: `{turn_id, session_id, sender_id, text, timestamp(ISO), intent_label, intent_scores{intent:float}, color: OKLCHColor, chroma_urgency, authenticity(0-1), tokens: TokenAttribution[], embedding_id}`.
+- `UtteranceTelemetry`: `{turn_id, session_id, sender_id, text, timestamp(ISO), intent_label, abstained: bool (default false), intent_scores{intent:float}, color: OKLCHColor, chroma_urgency, authenticity(0-1), tokens: TokenAttribution[], embedding_id}`.
+  - When abstained, display the intent as neutral. The underlying intent and scores remain available for color and inspection.
   - hue = dominant intent; chroma = urgency/affect; lightness = authenticity (higher = more authentic, lower = rehearsed/divergent from sender baseline).
 - `GraphEdgeMetrics`: `{latency_s, semantic_shift(0-1), lsm(0-1), weight}`.
-- `Subtext`: `{breakdown: string (plain language), suggested_replies: string[3], mirroring_warning: string|null}`.
+- `Subtext`: `{breakdown: string (plain language), suggested_replies: string[3], mirroring_warning: string|null, writer: "template|mlx"}`.
 - Cytoscape elements: `{nodes: [{data: {id, label, color(hex), css, ...}}], edges: [{data: {id, source, target, lsm, width, ...}}]}`.
 
 ## Endpoints
@@ -21,8 +24,9 @@ No network at run time. `MAYBEE_ENCODER=auto` (default) uses the local classifie
   - `Flagged for asymmetric mirroring` applies to every viewer and takes precedence if both safeguards apply.
   - `Velocity quarantine (protecting high-vulnerability profile)` applies when the viewer's mean vulnerability intent score across their history is at least 0.25.
 - `GET /api/users` -> `[{user_id, name, bio, color: OKLCHColor, flagged}]`.
-- `GET /api/health` -> `{status:"ok", llm:"mock|mlx", encoder:"classifier|mock|mlx"}`.
+- `GET /api/health` -> `{status:"ok", llm:"mock", encoder:"classifier|mock", subtext:"template|mlx", subtext_fallbacks:int, subtext_ready:bool}`. Template mode is ready immediately. MLX is ready after a successful warm-up.
 - `WS /ws/chat/{session_id}`: client sends the same JSON as the POST body, server replies with the same JSON as the POST response.
+- The subtext mirroring advisory applies only when an asymmetric mirroring alert targets the current sender and its flagged sender appears in the current session.
 - `Alert`: `{type:"asymmetric_mirroring" | "velocity_quarantine", user_id, target_id, severity(0-1), detail, evidence?: string|null}`. Evidence summarizes the reply and distinct partner counts. The velocity target is the recent partner with the deepest interaction edge.
 
 ## Seed (on startup, in memory)

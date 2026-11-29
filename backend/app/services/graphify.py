@@ -305,10 +305,6 @@ class GraphRepository:
     def flagged(self, user_id):
         return bool(self.alert_types(user_id))
 
-    def mirroring_warning(self, user_id):
-        return next(alert.detail for alert in self.alerts
-                    if alert.user_id == user_id and alert.type == "asymmetric_mirroring")
-
     def structural_embeddings(self):
         if self._embedding_version != self._network_version:
             self._embeddings = structural_embeddings(self.network)

@@ -13,8 +13,8 @@ abstention threshold (0.35) chosen by 5-fold cross-validation on the training ro
 Word-level highlighting is batched occlusion against the same classifier. About 77 ms per message
 on an M2 Pro. It runs unchanged in Docker and CI (no Metal, no GPU).
 
-An optional MLX LLM layer (native macOS only) writes the plain-language subtext and suggested
-replies. It is **not** used for classification, because it measured worse (below).
+The optional MLX layer (native macOS only) is used exclusively to write plain-language subtext
+and suggested replies. The held-out table includes the earlier Qwen classification benchmark.
 
 ## Data and labels
 - Text: 3,600 training and 400 held-out Reddit comments sampled with a fixed seed from the public

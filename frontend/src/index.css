@@ -81,6 +81,11 @@ h4 { margin-top: .75rem; color: var(--muted); font-size: .8rem; }
 .bubble[aria-pressed="true"], .bubble:hover { border-color: var(--tone); }
 .bubble-meta { display: flex; align-items: baseline; gap: .75rem; font-size: .75rem; color: var(--muted); }
 .bubble-meta strong { color: #edf2ef; }
+.intent-chip { padding: .125rem .375rem; border-radius: .25rem; background: var(--field); color: var(--accent); }
+.neutral-chip { color: var(--muted); }
+.intent-summary, .reply-heading { display: flex; align-items: center; gap: .5rem; }
+.reply-heading { justify-content: space-between; }
+.reply-heading small { font-size: .75rem; }
 .message-text { display: block; margin-top: .25rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 mark {
   background: color-mix(in oklch, var(--token) 25%, transparent);

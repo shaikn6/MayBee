@@ -22,6 +22,7 @@ export interface UtteranceTelemetry {
   text: string
   timestamp: string
   intent_label: string
+  abstained: boolean
   intent_scores: Record<string, number>
   color: OKLCHColor
   chroma_urgency: number
@@ -34,6 +35,7 @@ export interface Subtext {
   breakdown: string
   suggested_replies: [string, string, string]
   mirroring_warning: string | null
+  writer: 'template' | 'mlx'
 }
 
 export interface GraphEdgeMetrics {

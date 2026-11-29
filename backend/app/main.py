@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from threading import RLock
+from threading import RLock, Thread
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -13,6 +13,7 @@ from app.schemas import ChatMessage
 from app.seed import seed
 from app.services.chromatic_encoder import ChromaticEncoder
 from app.services.graphify import GraphRepository
+from app.services.subtext import MlxSubtext, build_subtext_writer
 from app.services.vectors import VectorRepository
 
 lock = RLock()
@@ -22,10 +23,15 @@ lock = RLock()
 async def lifespan(app):
     app.state.encoder = ChromaticEncoder()
     app.state.graphs = GraphRepository()
+    writer = app.state.subtext_writer = build_subtext_writer()
     vectors = VectorRepository()
     try:
-        app.state.maybe, app.state.maybee = build_workflows(app.state.encoder, app.state.graphs, vectors)
+        app.state.maybe, app.state.maybee = build_workflows(
+            app.state.encoder, app.state.graphs, vectors,
+        )
         seed(app.state.graphs, app.state.maybe)
+        if isinstance(writer, MlxSubtext):
+            Thread(target=writer.warm, daemon=True).start()
         yield
     finally:
         vectors.client.close()
@@ -42,7 +48,11 @@ def analyze(message: ChatMessage):
         graphs = app.state.graphs
         graphs.ensure_user(message.sender_id)
         state = app.state.maybe.invoke({"message": message})
-        return {key: state[key] for key in ("telemetry", "subtext", "graph")}
+        writer = app.state.subtext_writer
+    telemetry = state["telemetry"]
+    subtext = writer.write(telemetry, state["context"])
+    subtext.mirroring_warning = state["mirroring_warning"]
+    return {"telemetry": telemetry, "subtext": subtext, "graph": state["graph"]}
 
 
 @app.get("/api/graph/{session_id}")
@@ -74,7 +84,9 @@ def users():
 @app.get("/api/health")
 def health():
     encoder = app.state.encoder.backend
-    return {"status": "ok", "llm": "mlx" if encoder == "mlx" else "mock", "encoder": encoder}
+    writer = app.state.subtext_writer
+    return {"status": "ok", "llm": "mock", "encoder": encoder,
+            "subtext": writer.backend, "subtext_fallbacks": writer.fallbacks, "subtext_ready": writer.ready}
 
 
 @app.websocket("/ws/chat/{session_id}")

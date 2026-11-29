@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import math
 import os
@@ -70,19 +69,6 @@ class ChromaticEncoder:
                 if mode == "classifier":
                     raise
                 logger.warning("Intent classifier unavailable. Using mock encoder.", exc_info=True)
-        elif mode == "mlx":
-            try:
-                from mlx_lm import generate, load
-
-                # Require a local model so enabling MLX cannot trigger a download.
-                path = os.environ["MAYBEE_MLX_MODEL"]
-                if not os.path.isdir(path):
-                    raise ValueError("Expected a local MLX model directory")
-                self.model, self.tokenizer = load(path)
-                self.generate = generate
-                self.backend = "mlx"
-            except Exception:
-                logger.warning("Could not initialize MLX. Using mock encoder.", exc_info=True)
         elif mode != "mock":
             raise ValueError(f"Invalid MAYBEE_ENCODER: {mode}")
 
@@ -113,7 +99,7 @@ class ChromaticEncoder:
         scores["mirroring"] = mirror
         if label == "other" or abstained:
             intent = max(probabilities, key=probabilities.__getitem__)
-            return scores, 0.0, [], intent
+            return scores, 0.0, [], intent, True
 
         punctuation = sum(category(char).startswith("P") for char in text)
         uppercase_ratio = sum(char.isupper() for char in text) / max(1, sum(char.isalpha() for char in text))
@@ -122,36 +108,22 @@ class ChromaticEncoder:
         intent = max(scores, key=scores.__getitem__)
         hits = [(start, end, word, intent, weight)
                 for start, end, word, weight in self.classifier.attribute(text, probabilities=original)]
-        return scores, urgency, hits, intent
-
-    def _mlx_scores(self, text):
-        try:
-            prompt = f"Classify the message. Return one JSON string from {list(HUES)}. Message: {text}"
-            intent = json.loads(self.generate(self.model, self.tokenizer,
-                                              prompt=prompt, max_tokens=16, verbose=False))
-            if intent not in HUES:
-                raise ValueError("Unknown MLX intent")
-        except Exception:
-            logging.getLogger(__name__).warning("MLX prediction failed. Using mock encoder.", exc_info=True)
-            self.backend = "mock"
-            return self._mock_scores(text)
-        urgency = min(1.0, 0.10 + 0.17 * (text.count("!") + text.count("?")))
-        return {key: float(key == intent) for key in HUES}, urgency, []
+        return scores, urgency, hits, intent, False
 
     def encode(self, session_id: str, sender_id: str, text: str,
                timestamp: datetime, authenticity: float, mirror_score: float = 0.0) -> UtteranceTelemetry:
         from app.schemas import TokenAttribution, UtteranceTelemetry
 
         if self.backend == "classifier":
-            scores, urgency, hits, intent = self._classifier_scores(text, mirror_score)
+            scores, urgency, hits, intent, abstained = self._classifier_scores(text, mirror_score)
         else:
-            score_text = self._mlx_scores if self.backend == "mlx" else self._mock_scores
-            scores, urgency, hits = score_text(text)
+            scores, urgency, hits = self._mock_scores(text)
             intent = max(scores, key=scores.__getitem__)
+            abstained = sum(score == scores[intent] for score in scores.values()) > 1
         turn_id = str(uuid4())
         return UtteranceTelemetry(
             turn_id=turn_id, embedding_id=turn_id, session_id=session_id, sender_id=sender_id,
-            timestamp=timestamp, text=text, intent_label=intent, intent_scores=scores,
+            timestamp=timestamp, text=text, intent_label=intent, intent_scores=scores, abstained=abstained,
             chroma_urgency=urgency, authenticity=authenticity,
             color=make_color(intent, urgency, authenticity),
             tokens=[

@@ -67,9 +67,11 @@ def test_attribution(classifier):
 
 def test_classifier_chat(monkeypatch):
     monkeypatch.setenv("MAYBEE_ENCODER", "classifier")
+    monkeypatch.setenv("MAYBEE_SUBTEXT", "template")
     with TestClient(app) as client:
         assert client.get("/api/health").json() == {
             "status": "ok", "llm": "mock", "encoder": "classifier",
+            "subtext": "template", "subtext_fallbacks": 0, "subtext_ready": True,
         }
         oversized = client.post("/api/chat/analyze", json={
             "session_id": "classifier-test", "sender_id": "test", "text": "x" * 3000,
@@ -86,6 +88,7 @@ def test_classifier_chat(monkeypatch):
         assert sum(telemetry.intent_scores.values()) == pytest.approx(1)
         assert telemetry.intent_scores["mirroring"] == 0
         assert telemetry.tokens
+        assert not telemetry.abstained
 
         def mirroring(sender, text):
             response = client.post("/api/chat/analyze", json={

@@ -3,9 +3,10 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from app.schemas import ChatMessage, Subtext, UtteranceTelemetry
+from app.schemas import ChatMessage, UtteranceTelemetry
 from app.services.graphify import language_style_matching
 from app.services.structural import structural_similarity
+from app.services.subtext import SubtextContext
 
 PSYCHO_WEIGHT = 0.63
 NETWORK_WEIGHT = 0.27
@@ -14,21 +15,13 @@ VULNERABILITY_THRESHOLD = 0.25
 LSM_FLOOR = 0.8
 MIRROR_MASS_CAP = 0.5
 
-SUBTEXT_DESCRIPTIONS = {
-    "curiosity": "The wording suggests interest in learning more.",
-    "empathy": "The wording suggests an effort to understand or offer support.",
-    "vulnerability": "The speaker may be sharing a worry or a difficult feeling.",
-    "deflection": "The wording may be steering away from the topic.",
-    "dominance": "The wording emphasizes direction or urgency.",
-    "mirroring": "The wording emphasizes agreement or shared experience.",
-}
-
 
 class ChatState(TypedDict, total=False):
     message: ChatMessage
     timestamp: datetime
     telemetry: UtteranceTelemetry
-    subtext: Subtext
+    context: SubtextContext
+    mirroring_warning: str | None
     graph: dict
 
 
@@ -38,6 +31,10 @@ class MatchState(TypedDict, total=False):
     candidates: list
     ranked: list
     result: dict
+
+
+def last_counterpart(session_turns, sender_id):
+    return next((turn for turn in reversed(session_turns) if turn.sender_id != sender_id), None)
 
 
 def build_workflows(encoder, graphs, vectors):
@@ -51,8 +48,7 @@ def build_workflows(encoder, graphs, vectors):
     def chromatic_encode(state):
         message = state["message"]
         authenticity = graphs.authenticity(message.sender_id, message.text)
-        previous = next((turn for turn in reversed(graphs.sessions.get(message.session_id, ()))
-                         if turn.sender_id != message.sender_id), None)
+        previous = last_counterpart(graphs.sessions.get(message.session_id, ()), message.sender_id)
         mirror_score = 0.0
         if previous is not None:
             lsm = language_style_matching(previous.text, message.text)
@@ -69,15 +65,34 @@ def build_workflows(encoder, graphs, vectors):
 
     def analyze_subtext(state):
         turn = state["telemetry"]
+        session = graphs.sessions[turn.session_id]
+        previous = last_counterpart(session, turn.sender_id)
+        sender_turns = []
+        counterparts = set()
+        alerted_counterparts = {
+            alert.user_id for alert in graphs.alerts
+            if alert.type == "asymmetric_mirroring" and alert.target_id == turn.sender_id
+        }
+        for entry in reversed(session):
+            if entry.sender_id == turn.sender_id:
+                if len(sender_turns) < 6:
+                    sender_turns.append(entry.text)
+            elif entry.sender_id in alerted_counterparts:
+                counterparts.add(entry.sender_id)
+            if len(sender_turns) == 6 and (counterparts or not alerted_counterparts):
+                break
+
+        tokens = sorted(turn.tokens, key=lambda token: -token.weight)
+        trigger_words = tuple(dict.fromkeys(token.token for token in tokens))[:3]
+        context = SubtextContext(tuple(reversed(sender_turns)),
+                                 previous.text if previous is not None else None, trigger_words)
         warning = None
-        if "asymmetric_mirroring" in graphs.alert_types(turn.sender_id):
-            warning = graphs.mirroring_warning(turn.sender_id)
-        return {"subtext": Subtext(
-            breakdown=SUBTEXT_DESCRIPTIONS[turn.intent_label],
-            suggested_replies=("Can you tell me more?", "What would help right now?",
-                               "Here’s how I’m hearing it. Did I get that right?"),
-            mirroring_warning=warning,
-        )}
+        if counterparts:
+            warning = (
+                "This person’s style shifted quickly toward yours. "
+                "Treat it as a signal to slow down and leave room for uncertainty."
+            )
+        return {"context": context, "mirroring_warning": warning}
 
     def complementary_search(state):
         user = state["user_id"]

@@ -34,7 +34,7 @@ def seed(graphs, maybe):
     def add(session, user, text):
         nonlocal timestamp
         maybe.invoke({"message": ChatMessage(session_id=session, sender_id=user,
-                                             text=text, timestamp=timestamp)})
+                                           text=text, timestamp=timestamp)})
         timestamp += timedelta(seconds=12)
 
     for first, second in (("u_ada", "u_ben"), ("u_ben", "u_cleo"),

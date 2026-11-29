@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { analyze } from '../api'
 import type { AnalyzeResponse, User, UtteranceTelemetry } from '../types'
 import { Inspector } from './Inspector'
+import { IntentChip } from './IntentChip'
 
 function attributedText({ text, tokens }: UtteranceTelemetry) {
   const characters = Array.from(text)
@@ -21,6 +22,24 @@ function attributedText({ text, tokens }: UtteranceTelemetry) {
   parts.push(characters.slice(cursor).join(''))
   return parts
 }
+
+const Bubble = memo(function Bubble({ telemetry, senderName, selected, onSelect }: {
+  telemetry: UtteranceTelemetry
+  senderName: string
+  selected: boolean
+  onSelect: (id: string) => void
+}) {
+  return (
+    <button className="bubble" type="button" aria-pressed={selected}
+      onClick={() => onSelect(telemetry.turn_id)} style={{ '--tone': telemetry.color.css } as CSSProperties}>
+      <span className="bubble-meta">
+        <strong>{senderName}</strong>
+        <IntentChip telemetry={telemetry} />
+      </span>
+      <span className="message-text">{attributedText(telemetry)}</span>
+    </button>
+  )
+})
 
 interface Props {
   sessionId: string
@@ -87,15 +106,9 @@ export function Chat({ sessionId, users, usersStatus, sender, onSender, onAnalyz
       <div className="messages" role="log" aria-label="Conversation" ref={log}>
         {!turns.length && <p className="empty">Send a message to start the conversation.</p>}
         {turns.map(({ telemetry }) => (
-          <button className="bubble" key={telemetry.turn_id} type="button"
-            aria-pressed={selected === telemetry.turn_id} onClick={() => setSelected(telemetry.turn_id)}
-            style={{ '--tone': telemetry.color.css } as CSSProperties}>
-            <span className="bubble-meta">
-              <strong>{usersById.get(telemetry.sender_id)?.name ?? telemetry.sender_id}</strong>
-              <span>{telemetry.intent_label}</span>
-            </span>
-            <span className="message-text">{attributedText(telemetry)}</span>
-          </button>
+          <Bubble key={telemetry.turn_id} telemetry={telemetry}
+            senderName={usersById.get(telemetry.sender_id)?.name ?? telemetry.sender_id}
+            selected={selected === telemetry.turn_id} onSelect={setSelected} />
         ))}
       </div>
       <Inspector turn={turns.find(turn => turn.telemetry.turn_id === selected)} onReply={reply => {

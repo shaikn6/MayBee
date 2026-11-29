@@ -32,6 +32,7 @@ class UtteranceTelemetry(BaseModel):
     timestamp: datetime
     intent_label: str
     intent_scores: dict[str, float]
+    abstained: bool = False
     color: OKLCHColor
     chroma_urgency: float
     authenticity: float = Field(ge=0, le=1)
@@ -49,7 +50,8 @@ class GraphEdgeMetrics(BaseModel):
 class Subtext(BaseModel):
     breakdown: str
     suggested_replies: tuple[str, str, str]
-    mirroring_warning: str | None
+    mirroring_warning: str | None = None
+    writer: Literal["template", "mlx"] = "template"
 
 
 class Alert(BaseModel):
