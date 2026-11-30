@@ -229,8 +229,10 @@ def mlx_functions():
     return generate, load
 
 
-FACT_TOKENS = re.compile(r"\d+|january|february|march|april|may|june|july|august|september|october|november|december"
-                         r"|monday|tuesday|wednesday|thursday|friday|saturday|sunday", re.I)
+# Word boundaries keep "Maybe" and "Marching" from matching a month. "may" is also a common verb, so only the
+# capitalised "May" counts as the month.
+FACT_TOKENS = re.compile(r"\d+|\b(?:january|february|march|april|(?-i:May)|june|july|august|september|october"
+                         r"|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
 
 
 def invented_facts(replies, context_text: str) -> bool:

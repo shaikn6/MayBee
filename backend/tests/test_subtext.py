@@ -226,3 +226,15 @@ def test_invented_facts_guard():
     assert invented_facts(["It started in early March."], 'how did it start?')
     assert not invented_facts(["Tuesday at 3 works."], 'meet Tuesday at 3?')
     assert not invented_facts(["Tell me more."], 'hello')
+
+
+def test_invented_facts_ignores_words_that_merely_contain_a_month():
+    from app.services.subtext import invented_facts
+    assert not invented_facts(["Maybe we could talk about it tomorrow."], "Can we talk?")
+    assert not invented_facts(["Marching on, I may need a little more time."], "Can we talk?")
+
+
+def test_invented_facts_still_flags_a_capitalised_may():
+    from app.services.subtext import invented_facts
+    assert invented_facts(["Let's meet in May."], "Can we talk?")
+    assert not invented_facts(["Let's meet in May."], "Is May ok?")
